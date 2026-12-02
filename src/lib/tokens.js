@@ -1,62 +1,77 @@
-// Sistema visual de MeraPela — NO tocar sin aprobación explícita del cliente.
-// Esta paleta y estos nombres son la identidad de marca aprobada.
+// Sistema visual de MeraPela v3 — sale del ícono de la app:
+// negro, corona roja, "MP" crema, y los íconos de plata (verde),
+// idea (naranja), agenda y vuelta. Claro y oscuro siguen al celular.
+// Los valores reales están en src/styles/globals.css; aquí solo se nombran.
 
 export const T = {
-  bg: "#050505",
-  card: "rgba(255,255,255,0.035)",
-  cardBorder: "rgba(255,255,255,0.1)",
-  line: "rgba(255,255,255,0.08)",
-  text: "#F1F2ED",
-  textDim: "#9A9C93",
-  textFaint: "#5C5E56",
-  green: "#CCFF1A",
-  greenGlow: "rgba(204,255,26,0.4)",
-  greenSoft: "rgba(204,255,26,0.12)",
-  violet: "#8D7CF6",
-  violetGlow: "rgba(141,124,246,0.45)",
-  violetSoft: "rgba(141,124,246,0.14)",
-  blue: "#5B98F0",
-  blueSoft: "rgba(91,152,240,0.14)",
-  red: "#E4233A",
-  redGlow: "rgba(228,35,58,0.45)",
-  redSoft: "rgba(228,35,58,0.14)",
-  amber: "#F0B45E",
-  amberSoft: "rgba(240,180,94,0.14)",
-  mono: "'IBM Plex Mono', monospace",
+  bg: "var(--bg)",
+  surface: "var(--surface)",
+  surface2: "var(--surface-2)",
+  line: "var(--line)",
+  text: "var(--text)",
+  dim: "var(--dim)",
+  faint: "var(--faint)",
+  brand: "var(--brand)", // rojo de la corona: acción principal
+  brandSoft: "var(--brand-soft)",
+  onBrand: "#FFFFFF",
+  green: "var(--green)", // plata
+  greenSoft: "var(--green-soft)",
+  orange: "var(--orange)", // ideas / contenido
+  orangeSoft: "var(--orange-soft)",
+  blue: "var(--blue)", // agenda
+  blueSoft: "var(--blue-soft)",
+  font: "'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
 };
 
-// Sistema de color por categoría — golpes de color puntuales, no decoración pareja
-export const CAT = {
-  plata: T.green,
-  contenido: "#FF3B6E",
-  agenda: "#4D8DFF",
-  ideas: "#FFD400",
-  stats: "#B14CFF",
-  alerta: "#FF7A1A",
-};
-
-export const PLATFORM_GRADIENT = {
-  Kick: "linear-gradient(135deg,#6dffab,#0f8a3d)",
-  YouTube: "linear-gradient(135deg,#ff5252,#a30000)",
-  Shorts: "linear-gradient(135deg,#ff5252,#7a0e0e)",
-  TikTok: "linear-gradient(135deg,#1c1c1e,#3a3a3d)",
-  Reels: "linear-gradient(135deg,#f8a13c,#dd2a7b 45%,#7b48d6)",
-  "Sin definir": "linear-gradient(135deg,#5C5E56,#2A2B27)",
-};
+// Colores fijos para el confeti y la portada (se ven igual en claro y oscuro).
+export const FX_COLORS = ["#FF4146", "#2FD27A", "#FF9A3C", "#6F8FFF", "#F3F1EC"];
 
 export const STAGES = ["IDEA", "PLANIFICADO", "GRABANDO", "EDITANDO", "REVISION", "PUBLICADO"];
 export const STAGE_LABEL = {
   IDEA: "Idea",
-  PLANIFICADO: "Planificado",
+  PLANIFICADO: "Planeado",
   GRABANDO: "Grabando",
   EDITANDO: "Editando",
   REVISION: "Revisión",
   PUBLICADO: "Publicado",
 };
-
-export const LEVEL_META = {
-  urgente: { label: "Urgente", color: CAT.alerta },
-  importante: { label: "Importante", color: T.amber },
-  normal: { label: "Normal", color: T.blue },
-  opcional: { label: "Opcional", color: T.textFaint },
+export const STAGE_COLOR = {
+  IDEA: T.faint,
+  PLANIFICADO: T.blue,
+  GRABANDO: T.brand,
+  EDITANDO: T.orange,
+  REVISION: T.orange,
+  PUBLICADO: T.green,
 };
+
+export const LEVELS = ["urgente", "importante", "normal", "opcional"];
+export const LEVEL_META = {
+  urgente: { label: "Urgente", color: T.brand, weight: 0 },
+  importante: { label: "Importante", color: T.orange, weight: 1 },
+  normal: { label: "Normal", color: T.blue, weight: 2 },
+  opcional: { label: "Opcional", color: T.faint, weight: 3 },
+};
+
+// Plataformas de contenido. "Shorts" y "Reels" son formatos, pero así se
+// guardaron siempre en la tabla `content`, así que se conservan.
+export const PLATFORMS = ["Kick", "YouTube", "Shorts", "TikTok", "Reels", "Sin definir"];
+// Solo para el punto de color junto al nombre (no reproducimos logos de las marcas).
+export const PLATFORM_COLOR = {
+  Kick: "#3FD811",
+  YouTube: "#FF2D2D",
+  Shorts: "#FF2D2D",
+  TikTok: "#25F4EE",
+  Reels: "#E1306C",
+  Instagram: "#E1306C",
+  "Sin definir": "#9A979E",
+};
+export const IDEA_PLATFORMS = ["Kick", "YouTube", "TikTok", "Instagram", "Sin definir"];
+
+export const POTENCIALES = ["Por evaluar", "Bajo", "Medio", "Alto"];
+
+export const HABITS = [
+  { key: "ejercicio", label: "Ejercicio" },
+  { key: "estudio", label: "Estudio" },
+];
+
+export const META_DINERO_DEFAULT = 150000;

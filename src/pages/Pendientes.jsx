@@ -1,71 +1,87 @@
-import { useState, useMemo } from "react";
-import { ChevronDown } from "lucide-react";
-import { CodeLabel } from "../components/brand.jsx";
-import { T, CAT } from "../lib/tokens.js";
-import { useTasks } from "../hooks/useTasks.js";
-import { Rise, QuickAddRow, EmptyState } from "../components/ui.jsx";
-import PendienteRow from "../components/PendienteRow.jsx";
+// VUELTAS — lo que hay que hacer. Ruta /pendientes (se conserva la de siempre).
+
+import { useState } from "react";
+import { PartyPopper, CalendarClock, ListChecks, Trash2 } from "lucide-react";
+import { T } from "../lib/tokens.js";
+import { useData } from "../data/DataProvider.jsx";
+import { groupTasks, byDay } from "../lib/selectors.js";
+import { formatRelativo } from "../lib/date.js";
+import { toast } from "../lib/toast.js";
+import CaptureBox from "../components/CaptureBox.jsx";
+import { IconVueltas } from "../components/icons.jsx";
+import { TaskRow } from "../components/rows.jsx";
+import { useEditor } from "../components/sheets.jsx";
+import { PageHeader, Tabs, Empty, CollectionState, List, Button } from "../components/ui.jsx";
 
 export default function Pendientes() {
-  const { items: pendientes, add, cycleLevel, remove, toggleComplete } = useTasks();
-  const hacer = pendientes.filter((p) => p.must);
-  const bueno = pendientes.filter((p) => !p.must);
+  const { tasks, today, now } = useData();
+  const editor = useEditor();
+  const g = groupTasks(tasks.items, today);
+  const [tab, setTab] = useState("hoy");
 
-  // Si "Tiene que pasar" está vacío pero "Sería bueno" tiene algo, abre ahí
-  // — nunca en la pestaña vacía solo porque es la primera.
-  const [tabTouched, setTabTouched] = useState(false);
-  const [tab, setTab] = useState("hacer");
-  const tabActual = tabTouched ? tab : (hacer.length === 0 && bueno.length > 0 ? "bueno" : "hacer");
-  const setTabManual = (t) => { setTab(t); setTabTouched(true); };
+  const borrarHechas = () => {
+    const n = g.hechas.length;
+    const undo = tasks.removeMany(g.hechas.map((t) => t.id));
+    toast(`${n} ${n === 1 ? "vuelta hecha borrada" : "vueltas hechas borradas"}`, { action: "Deshacer", onAction: undo });
+  };
 
-  const list = tabActual === "hacer" ? hacer : bueno;
-  const pendientesSinHacer = useMemo(() => list.filter((p) => !p.completed), [list]);
-  const hechos = useMemo(() => list.filter((p) => p.completed), [list]);
-  const [showHechos, setShowHechos] = useState(false);
+  const row = (t) => <TaskRow key={t.id} task={t} tasks={tasks} today={today} now={now} onOpen={() => editor.open("task", t.id)} />;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="leading-none" style={{ color: T.text, fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 0.5 }}>Pendientes</h1>
-        <span className="inline-block mt-1" style={{ width: 34, height: 3, background: CAT.alerta }} />
-        <div className="mt-1"><CodeLabel text="CTRL//05" /></div>
-        <p className="text-sm mt-0.5" style={{ color: T.textDim }}>Solo lo que realmente importa.</p>
+    <div className="flex flex-col gap-5 rise">
+      <PageHeader title="Vueltas" subtitle="Lo que hay que hacer." icon={IconVueltas} color={T.brand} photo="/assets/photos/social-mobile.jpg" photoPosition="center 55%" />
+
+      <CaptureBox forced="vuelta" placeholder="Ej: pagar arriendo el viernes" hint="Si dices un día («mañana», «el viernes», «el 15») queda con fecha." />
+
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "hoy", label: "Hoy", count: g.hoy.length },
+          { value: "proximas", label: "Próximas", count: g.proximas.length },
+          { value: "hechas", label: "Hechas", count: g.hechas.length },
+        ]}
+      />
+
+      <div className="flex flex-col gap-4" key={tab}>
+        <CollectionState coll={tasks} what="las vueltas">
+          {tab === "hoy" &&
+            (g.hoy.length ? (
+              <>
+                <List className="fade-in">{g.hoy.map(row)}</List>
+                <p className="text-[13px] -mt-2" style={{ color: T.dim }}>Toca una vuelta para cambiarle la fecha, el nivel o borrarla.</p>
+              </>
+            ) : (
+              <div className="card px-4"><Empty icon={PartyPopper}>Nada pendiente para hoy. Bien ahí.</Empty></div>
+            ))}
+
+          {tab === "proximas" &&
+            (g.proximas.length === 0 ? (
+              <div className="card px-4"><Empty icon={CalendarClock}>Nada con fecha más adelante.</Empty></div>
+            ) : (
+              byDay(g.proximas, "due").map((grp) => (
+                <section key={grp.date} className="fade-in">
+                  <p className="text-[14px] font-bold mb-2" style={{ color: T.dim }}>{formatRelativo(grp.date, now)}</p>
+                  <List>{grp.items.map(row)}</List>
+                </section>
+              ))
+            ))}
+
+          {tab === "hechas" &&
+            (g.hechas.length ? (
+              <>
+                <List className="fade-in">{g.hechas.map(row)}</List>
+                <Button variant="ghost" onClick={borrarHechas} className="self-start">
+                  <Trash2 size={17} /> Borrar las hechas
+                </Button>
+              </>
+            ) : (
+              <div className="card px-4"><Empty icon={ListChecks}>Todavía no hay vueltas hechas.</Empty></div>
+            ))}
+        </CollectionState>
       </div>
 
-      <QuickAddRow onAdd={add} color={CAT.alerta} prefix="PENDIENTE://" placeholder="qué falta... o dilo en voz alta" caption="entra como normal — la subes de nivel si hace falta." />
-
-      <div className="flex gap-2">
-        <button onClick={() => setTabManual("hacer")} className="flex-1 text-sm font-semibold py-2.5 rounded-lg active:scale-95 transition-transform" style={{ background: tabActual === "hacer" ? T.redSoft : "transparent", color: tabActual === "hacer" ? T.red : T.textDim, border: `1.5px solid ${tabActual === "hacer" ? T.red : T.line}` }}>Tiene que pasar ({hacer.filter((p) => !p.completed).length})</button>
-        <button onClick={() => setTabManual("bueno")} className="flex-1 text-sm font-semibold py-2.5 rounded-lg active:scale-95 transition-transform" style={{ background: tabActual === "bueno" ? T.blueSoft : "transparent", color: tabActual === "bueno" ? T.blue : T.textDim, border: `1.5px solid ${tabActual === "bueno" ? T.blue : T.line}` }}>Sería bueno ({bueno.filter((p) => !p.completed).length})</button>
-      </div>
-
-      <div className="flex flex-col gap-2.5">
-        {pendientesSinHacer.map((p, i) => (
-          <Rise i={i} key={p.id}>
-            <PendienteRow item={p} onCycleLevel={cycleLevel} onDelete={remove} onToggleComplete={toggleComplete} />
-          </Rise>
-        ))}
-        {pendientesSinHacer.length === 0 && hechos.length === 0 && <EmptyState text="Nada por aquí. Respira." />}
-        {pendientesSinHacer.length === 0 && hechos.length > 0 && <EmptyState text="Todo lo de aquí ya está hecho 🎉" />}
-      </div>
-
-      {hechos.length > 0 && (
-        <div>
-          <button onClick={() => setShowHechos((v) => !v)} className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: T.textFaint, fontFamily: T.mono }}>
-            <ChevronDown size={13} style={{ transform: showHechos ? "rotate(180deg)" : "none", transition: "transform 150ms" }} />
-            HECHOS HOY ({hechos.length})
-          </button>
-          {showHechos && (
-            <div className="flex flex-col gap-2.5 mt-2.5">
-              {hechos.map((p, i) => (
-                <Rise i={i} key={p.id}>
-                  <PendienteRow item={p} onDelete={remove} onToggleComplete={toggleComplete} />
-                </Rise>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {editor.sheet}
     </div>
   );
 }

@@ -1,53 +1,255 @@
-@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rubik+Wet+Paint&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Colores. Claro por defecto; oscuro si el celular está en oscuro.
+   "Mi perfil" puede fijar uno de los dos (data-theme en <html>). */
+:root {
+  --bg: #f5f4f2;
+  --surface: #ffffff;
+  --surface-2: #efedea;
+  --line: #e6e3df;
+  --text: #18171b;
+  --dim: #66636b;
+  --faint: #9a979e;
+  --brand: #e3262c;
+  --brand-soft: #fde9e9;
+  --green: #12a150;
+  --green-soft: #e3f6ea;
+  --orange: #e8780c;
+  --orange-soft: #fdf0e2;
+  --blue: #3866f0;
+  --blue-soft: #e7edfe;
+  --shadow: 0 1px 2px rgba(24, 23, 27, 0.04), 0 4px 16px rgba(24, 23, 27, 0.06);
+  /* Portada de Hoy y pantallas de entrada: siempre oscuras, como el ícono */
+  --hero: #18171b;
+  --hero-2: rgba(243, 241, 236, 0.09);
+  --hero-text: #f3f1ec;
+  --hero-dim: rgba(243, 241, 236, 0.64);
+  --hero-green: #3ee08a;
+  --hero-red: #ff5a5f;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f0f11;
+    --surface: #19191c;
+    --surface-2: #232327;
+    --line: #2b2b30;
+    --text: #f3f1ec;
+    --dim: #a5a2a9;
+    --faint: #6f6c74;
+    --brand: #ff4146;
+    --brand-soft: #3a1618;
+    --green: #2fd27a;
+    --green-soft: #12301f;
+    --orange: #ff9a3c;
+    --orange-soft: #3a2511;
+    --blue: #6f8fff;
+    --blue-soft: #1b2340;
+    --shadow: none;
+    --hero: #1e1d22;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f0f11;
+  --surface: #19191c;
+  --surface-2: #232327;
+  --line: #2b2b30;
+  --text: #f3f1ec;
+  --dim: #a5a2a9;
+  --faint: #6f6c74;
+  --brand: #ff4146;
+  --brand-soft: #3a1618;
+  --green: #2fd27a;
+  --green-soft: #12301f;
+  --orange: #ff9a3c;
+  --orange-soft: #3a2511;
+  --blue: #6f8fff;
+  --blue-soft: #1b2340;
+  --shadow: none;
+  --hero: #1e1d22;
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
 }
 body {
-  font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior-y: none;
 }
-::-webkit-scrollbar {
-  display: none;
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--faint);
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+input[type="date"],
+input[type="time"] {
+  min-height: 48px;
 }
 
-@keyframes float1 {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-8px); }
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
-@keyframes float2 {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(7px); }
+.no-scrollbar {
+  scrollbar-width: none;
 }
-@keyframes float3 {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-5px); }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
 }
-@keyframes pulseGlow {
-  0%, 100% { opacity: 0.55; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.05); }
+
+/* Toque: se hunde un poco al presionar */
+.tap {
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms ease, opacity 160ms ease, box-shadow 160ms ease;
 }
-@keyframes livePing {
-  0% { transform: scale(1); opacity: 0.7; }
-  100% { transform: scale(2.4); opacity: 0; }
+.tap:active {
+  transform: scale(0.96);
 }
+
+/* ---------- Animaciones ---------- */
+@keyframes popIn {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.pop-in { animation: popIn 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
 @keyframes riseIn {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
 }
+/* Entrada escalonada: cada bloque llega un poquito después del anterior */
+.rise > * { animation: riseIn 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rise > *:nth-child(1) { animation-delay: 0ms; }
+.rise > *:nth-child(2) { animation-delay: 60ms; }
+.rise > *:nth-child(3) { animation-delay: 120ms; }
+.rise > *:nth-child(4) { animation-delay: 180ms; }
+.rise > *:nth-child(5) { animation-delay: 240ms; }
+.rise > *:nth-child(6) { animation-delay: 300ms; }
+.rise > *:nth-child(n + 7) { animation-delay: 340ms; }
+
 @keyframes screenIn {
-  from { opacity: 0; transform: translateY(6px) scale(0.995); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: none; }
 }
-@keyframes spinSlow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+.screen-in { animation: screenIn 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@keyframes sheetUp {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.sheet-up { animation: sheetUp 300ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes sheetDown {
+  from { transform: translateY(-28px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.sheet-down { animation: sheetDown 280ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.fade-in { animation: fadeIn 180ms ease-out; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.pulse { animation: pulse 1s ease-in-out infinite; }
+@keyframes shimmer {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.shimmer { animation: shimmer 1.2s ease-in-out infinite; }
+
+/* PIN equivocado: la fila de puntos tiembla */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-12px); }
+  40% { transform: translateX(10px); }
+  60% { transform: translateX(-7px); }
+  80% { transform: translateX(4px); }
+}
+.shake { animation: shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+
+/* Foto de fondo que se mueve muy despacio (portada y entrada) */
+@keyframes kenburns {
+  from { transform: scale(1.18) translate3d(0, 0, 0); }
+  to { transform: scale(1.28) translate3d(-2%, -1.5%, 0); }
+}
+.kenburns { animation: kenburns 18s ease-in-out infinite alternate; }
+
+/* La llama de la racha */
+@keyframes flicker {
+  0%, 100% { transform: scale(1) rotate(-3deg); }
+  50% { transform: scale(1.12) rotate(3deg); }
+}
+.flicker { animation: flicker 1.4s ease-in-out infinite; transform-origin: 50% 90%; }
+
+/* Logo flotando en la pantalla del PIN */
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.floaty { animation: floaty 4s ease-in-out infinite; }
+
+/* Brillo que pasa por la tarjeta de meta cumplida */
+@keyframes sheen {
+  from { transform: translateX(-120%) skewX(-18deg); }
+  to { transform: translateX(260%) skewX(-18deg); }
+}
+.sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: sheen 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
 }

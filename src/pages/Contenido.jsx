@@ -1,75 +1,176 @@
+// CONTENIDO — todo lo de creador en un solo lugar:
+// Ideas → En proceso → Publicado, y los seguidores de cada red (a mano).
+// Reemplaza las antiguas pantallas Ideas y Stats (sus rutas redirigen aquí).
+
 import { useState } from "react";
-import { CodeLabel, EditorialImage, GraffitiMark, Sticker } from "../components/brand.jsx";
-import { T, CAT, STAGES, STAGE_LABEL } from "../lib/tokens.js";
-import { useContentItems } from "../hooks/useContentItems.js";
-import { Rise, QuickAddRow, EmptyState } from "../components/ui.jsx";
-import ContentRow from "../components/ContentRow.jsx";
+import { useSearchParams } from "react-router-dom";
+import { Lightbulb, Film, Trophy } from "lucide-react";
+import { T, STAGES, PLATFORM_COLOR } from "../lib/tokens.js";
+import { useData } from "../data/DataProvider.jsx";
+import { formatRelativo, toISO } from "../lib/date.js";
+import CaptureBox from "../components/CaptureBox.jsx";
+import { IconContenido } from "../components/icons.jsx";
+import { ContentRow, IdeaRow } from "../components/rows.jsx";
+import { useEditor } from "../components/sheets.jsx";
+import { PageHeader, Tabs, Empty, CollectionState, Chip, ChipRow, List, Button, TextInput, PlatformPill } from "../components/ui.jsx";
+
+const REDES = ["Kick", "YouTube", "TikTok", "Instagram"];
+const FILTROS = ["Todas", "Kick", "YouTube", "Shorts", "TikTok", "Reels"];
 
 export default function Contenido() {
-  const { items: contentItems, add, advanceStage, remove } = useContentItems();
-  const [filter, setFilter] = useState("Todos");
-  const platforms = ["Todos", "Kick", "YouTube", "Shorts", "TikTok", "Reels"];
-  const items = filter === "Todos" ? contentItems : contentItems.filter((c) => c.platform === filter);
+  const { content, ideas, stats, today, now } = useData();
+  const editor = useEditor();
+  const [params, setParams] = useSearchParams();
+  const tab = ["ideas", "proceso", "publicado", "numeros"].includes(params.get("tab")) ? params.get("tab") : "proceso";
+  const setTab = (t) => setParams(t === "proceso" ? {} : { tab: t }, { replace: true });
+  const [filtro, setFiltro] = useState("Todas");
+
+  const filtrar = (l) => (filtro === "Todas" ? l : l.filter((c) => c.platform === filtro));
+  const proceso = filtrar(content.items.filter((c) => c.stage !== "PUBLICADO")).sort((a, b) => STAGES.indexOf(b.stage) - STAGES.indexOf(a.stage));
+  const publicado = filtrar(content.items.filter((c) => c.stage === "PUBLICADO")).reverse();
+  const lista = tab === "proceso" ? proceso : publicado;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="relative overflow-visible rounded-md" style={{ border: `1px solid ${T.line}` }}>
-        <EditorialImage src="/assets/photos/creator-studio.jpg" alt="Estudio de edición" height={170} />
-        <div className="absolute inset-0 rounded-md pointer-events-none" style={{ background: "linear-gradient(180deg, rgba(5,5,5,0.15), rgba(5,5,5,0.9) 85%)" }} />
-        <div className="absolute top-3 left-3"><CodeLabel text="CTRL//02" color={T.text} /></div>
-        <div className="absolute bottom-3 left-4 right-4">
-          <GraffitiMark text="Create. Edit. Post." color={CAT.contenido} size={22} rotate={-1} />
-        </div>
-      </div>
+    <div className="flex flex-col gap-5 rise">
+      <PageHeader title="Contenido" subtitle="De la idea a publicado." icon={IconContenido} color={T.orange} photo="/assets/photos/creator-studio.jpg" photoPosition="center 35%" />
 
-      <div>
-        <h1 className="leading-none" style={{ color: T.text, fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 0.5 }}>Contenido</h1>
-        <span className="inline-block mt-1" style={{ width: 34, height: 3, background: CAT.contenido }} />
-        <p className="text-sm mt-0.5" style={{ color: T.textDim }}>Qué está pasando con cada pieza, de idea a publicado.</p>
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "ideas", label: "Ideas", count: ideas.items.length },
+          { value: "proceso", label: "En proceso", count: content.items.filter((c) => c.stage !== "PUBLICADO").length },
+          { value: "publicado", label: "Publicado" },
+          { value: "numeros", label: "Seguidores" },
+        ]}
+      />
 
-      <QuickAddRow onAdd={add} color={CAT.contenido} prefix="CONTENIDO://" placeholder="ej: video de carreras kick... o dilo en voz alta" caption="menciona la plataforma (kick, youtube, tiktok...) y la reconoce sola." />
+      <div className="flex flex-col gap-5 fade-in" key={tab}>
+        {tab === "ideas" && (
+          <>
+            <CaptureBox forced="idea" placeholder="Anota la idea antes de que se vaya…" hint="Si nombras una red (kick, tiktok, youtube, insta) queda marcada." />
+            <CollectionState coll={ideas} what="las ideas">
+              {ideas.items.length === 0 ? (
+                <div className="card px-4"><Empty icon={Lightbulb}>Sin ideas todavía. Lo que se te ocurra, anótalo aquí.</Empty></div>
+              ) : (
+                <>
+                  <List>
+                    {[...ideas.items].reverse().map((it) => (
+                      <IdeaRow key={it.id} idea={it} onOpen={() => editor.open("idea", it.id)} />
+                    ))}
+                  </List>
+                  <p className="text-[13px] -mt-2" style={{ color: T.dim }}>Toca una idea para darle potencial o pasarla a contenido.</p>
+                </>
+              )}
+            </CollectionState>
+          </>
+        )}
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {platforms.map((p) => (
-          <button key={p} onClick={() => setFilter(p)} className="text-xs font-medium px-3.5 py-1.5 rounded-lg shrink-0 active:scale-95 transition-transform"
-            style={{ background: filter === p ? T.green : "transparent", color: filter === p ? "#04220F" : T.textDim, border: `1.5px solid ${filter === p ? T.green : T.line}` }}>
-            {p}
-          </button>
-        ))}
-      </div>
+        {(tab === "proceso" || tab === "publicado") && (
+          <>
+            {tab === "proceso" && <CaptureBox forced="contenido" placeholder="Ej: short del bug de GTA para tiktok" hint="El botón de cada pieza la pasa a la siguiente etapa." />}
+            <ChipRow>
+              {FILTROS.map((f) => (
+                <Chip key={f} active={filtro === f} onClick={() => setFiltro(f)} dot={f === "Todas" ? undefined : PLATFORM_COLOR[f]}>
+                  {f}
+                </Chip>
+              ))}
+            </ChipRow>
+            <CollectionState coll={content} what="el contenido">
+              {lista.length ? (
+                <List>
+                  {lista.map((c) => (
+                    <ContentRow key={c.id} item={c} content={content} today={today} now={now} onOpen={() => editor.open("content", c.id)} />
+                  ))}
+                </List>
+              ) : (
+                <div className="card px-4">
+                  <Empty icon={tab === "proceso" ? Film : Trophy}>
+                    {tab === "proceso"
+                      ? filtro === "Todas" ? "Nada en proceso. Pasa una idea o anota una pieza nueva." : `Nada en proceso para ${filtro}.`
+                      : filtro === "Todas" ? "Todavía no hay nada publicado." : `Nada publicado en ${filtro}.`}
+                  </Empty>
+                </div>
+              )}
+            </CollectionState>
+          </>
+        )}
 
-      <div className="flex items-center gap-1">
-        {STAGES.map((s, i) => (
-          <div key={s} className="flex items-center flex-1">
-            <div className="flex flex-col items-center gap-1 flex-1">
-              <div className="w-1.5 h-1.5 rounded-full" style={{ background: i === 0 ? T.textFaint : T.green }} />
-              <span className="text-[9px] text-center leading-tight" style={{ color: T.textFaint }}>{STAGE_LABEL[s]}</span>
-            </div>
-            {i < STAGES.length - 1 && <div className="h-px flex-1 mb-4" style={{ background: T.line }} />}
+        {tab === "numeros" && (
+          <div className="flex flex-col gap-3">
+            <p className="text-[15px]" style={{ color: T.dim }}>
+              Anota tus seguidores cuando los revises. La app no se conecta a las redes: aquí solo queda lo que tú escribas.
+            </p>
+            <CollectionState coll={stats} what="los seguidores">
+              <div className="flex flex-col gap-2.5">
+                {REDES.map((red) => (
+                  <RedCard key={red} red={red} entry={stats.byPlatform[red]} stats={stats} now={now} />
+                ))}
+              </div>
+            </CollectionState>
           </div>
-        ))}
-      </div>
-
-      <div className="relative overflow-visible rounded-sm" style={{ border: `2px solid ${T.line}` }}>
-        <EditorialImage src="/assets/photos/gaming.jpg" alt="Sesión de streaming gaming" height={110} />
-        <div className="absolute inset-0 rounded-sm pointer-events-none" style={{ background: "linear-gradient(90deg, rgba(5,5,5,0.85), rgba(5,5,5,0.15) 60%)" }} />
-        <div className="absolute top-1/2 left-4" style={{ transform: "translateY(-50%)" }}>
-          <Sticker label={filter === "Todos" ? "Streams & Clips" : filter} color={T.green} size="md" />
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-3.5">
-        {items.map((c, i) => (
-          <Rise i={i} key={c.id}>
-            <ContentRow item={c} onAdvance={advanceStage} onDelete={remove} />
-            {c.note && <p className="text-xs mt-1.5 ml-[68px]" style={{ color: T.textFaint }}>{c.note}</p>}
-          </Rise>
-        ))}
-        {items.length === 0 && (
-          <EmptyState text={filter === "Todos" ? "Aún no tienes contenido. Anota tu primera pieza arriba." : `No hay contenido en ${filter} todavía.`} />
         )}
       </div>
+
+      {editor.sheet}
+    </div>
+  );
+}
+
+function RedCard({ red, entry, stats, now }) {
+  const [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [err, setErr] = useState("");
+  const guardar = async () => {
+    if (!draft.trim()) return setErr("Escribe el dato, ej: 12.400 seguidores");
+    try {
+      await stats.set(red, draft.trim());
+      setEdit(false);
+      setErr("");
+    } catch (e) {
+      console.error(e);
+      setErr("No se pudo guardar. Intenta otra vez.");
+    }
+  };
+  const fecha = entry?.fetched_at ? formatRelativo(toISO(new Date(entry.fetched_at)), now) : null;
+  return (
+    <div className="card p-4">
+      <div className="flex items-center gap-3">
+        <div className="flex-1 min-w-0">
+          <PlatformPill platform={red} />
+          {entry ? (
+            <>
+              <p className="text-[19px] font-extrabold break-words mt-0.5" style={{ color: T.text }}>{entry.followers}</p>
+              {fecha && <p className="text-[13px] font-medium" style={{ color: T.dim }}>Anotado {fecha.toLowerCase()}</p>}
+            </>
+          ) : (
+            <p className="text-[15px] mt-0.5" style={{ color: T.faint }}>Sin dato todavía</p>
+          )}
+        </div>
+        {!edit && (
+          <button
+            onClick={() => {
+              setDraft(entry?.followers || "");
+              setEdit(true);
+            }}
+            aria-label={`${entry ? "Actualizar" : "Anotar"} seguidores de ${red}`}
+            className="h-11 px-4 rounded-full text-[14px] font-bold tap"
+            style={{ background: T.surface2, color: T.text }}
+          >
+            {entry ? "Actualizar" : "Anotar"}
+          </button>
+        )}
+      </div>
+      {edit && (
+        <div className="mt-3 flex flex-col gap-2.5">
+          <TextInput value={draft} onChange={setDraft} onKeyDown={(e) => e.key === "Enter" && guardar()} autoFocus placeholder="Ej: 12.400 seguidores" aria-label={`Seguidores en ${red}`} />
+          <div className="flex gap-2">
+            <Button onClick={guardar} className="flex-1">Guardar</Button>
+            <Button variant="soft" onClick={() => setEdit(false)}>Cancelar</Button>
+          </div>
+        </div>
+      )}
+      {err && <p className="mt-2 text-[13px] font-semibold" style={{ color: T.brand }}>{err}</p>}
     </div>
   );
 }

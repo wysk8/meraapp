@@ -1,100 +1,167 @@
-import { CodeLabel, EditorialImage, GraffitiMark } from "../components/brand.jsx";
-import { T, CAT } from "../lib/tokens.js";
-import { useFinances } from "../hooks/useFinances.js";
-import { Panel, SectionHeader, Donut, QuickAddRow } from "../components/ui.jsx";
+// PLATA — cuánto entra, cuánto sale y en qué se va, mes a mes.
+
+import { useState } from "react";
+import { useOutletContext } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Pencil, Receipt, Plus, Minus } from "lucide-react";
+import { T } from "../lib/tokens.js";
+import { useData } from "../data/DataProvider.jsx";
+import { resumenMes, resumenDia, byDay } from "../lib/selectors.js";
+import { nombreMes, formatRelativo } from "../lib/date.js";
+import { formatPesos } from "../lib/text.js";
+import { parseAmount } from "../lib/money.js";
+import { useCountUp } from "../hooks/useCountUp.js";
+import { IconPlata } from "../components/icons.jsx";
+import Ring from "../components/Ring.jsx";
+import { MoneyRow } from "../components/rows.jsx";
+import { useEditor } from "../components/sheets.jsx";
+import { PageHeader, SectionTitle, Empty, CollectionState, List, Button, TextInput } from "../components/ui.jsx";
+
+const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
 
 export default function Plata() {
-  const {
-    ingresos, gastosOtros, gastosHormiga,
-    totalIngresos, totalGastos, disponible,
-    addIngreso, addGasto, addGastoHormiga,
-  } = useFinances();
+  const { finances, settings, now, today } = useData();
+  const { openCapture } = useOutletContext() || {};
+  const editor = useEditor();
+  const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const esActual = ym.y === now.getFullYear() && ym.m === now.getMonth();
+  const mes = resumenMes(finances.items, ym.y, ym.m);
+  const dia = resumenDia(finances.items, today);
+  const disponible = useCountUp(mes.disponible);
 
-  const totalHormiga = gastosHormiga.reduce((a, g) => a + g.amount, 0);
-  const colors = ["#39FF74", "#ff5252", T.violet, CAT.agenda, CAT.ideas];
-  const ingresosConColor = ingresos.map((i, idx) => ({
-    ...i,
-    pct: totalIngresos ? Math.round((i.amount / totalIngresos) * 100) : 0,
-    color: colors[idx % colors.length],
-  }));
+  const mover = (delta) =>
+    setYm(({ y, m }) => {
+      const d = new Date(y, m + delta, 1);
+      return { y: d.getFullYear(), m: d.getMonth() };
+    });
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="relative overflow-visible rounded-md" style={{ border: `1px solid ${T.line}` }}>
-        <EditorialImage src="/assets/photos/plata.jpg" alt="Plata sobre el escritorio" height={170} objectPosition="center 40%" />
-        <div className="absolute inset-0 rounded-md pointer-events-none" style={{ background: "linear-gradient(180deg, rgba(5,5,5,0.15), rgba(5,5,5,0.92) 85%)" }} />
-        <div className="absolute top-3 left-3"><CodeLabel text="CTRL//03" color={T.text} /></div>
-        <div className="absolute bottom-3 left-4">
-          <GraffitiMark text="Disciplina = libertad" color={CAT.plata} size={18} rotate={-1} />
-        </div>
-      </div>
+    <div className="flex flex-col gap-5 rise">
+      <PageHeader title="Plata" subtitle="Lo que entra, lo que sale y los gastos hormiga." icon={IconPlata} color={T.green} photo="/assets/photos/plata.jpg" photoPosition="center 45%" />
 
-      <div>
-        <h1 className="leading-none" style={{ color: T.text, fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 0.5 }}>Plata</h1>
-        <span className="inline-block mt-1" style={{ width: 34, height: 3, background: CAT.plata }} />
-        <p className="text-sm mt-0.5" style={{ color: T.textDim }}>Resumen del mes — se actualiza con lo que agregues.</p>
-      </div>
-
-      <Panel className="p-5" style={{ border: `2px solid ${CAT.alerta}` }}>
-        <div className="flex items-center gap-2 mb-1">
-          <span className="shrink-0" style={{ width: 4, height: 12, background: CAT.alerta, transform: "skewX(-12deg)" }} />
-          <p style={{ fontFamily: T.mono, fontSize: 11, color: CAT.alerta, letterSpacing: 0.5 }}>GASTOS HORMIGA · ESTE MES</p>
+      {openCapture && (
+        <div className="grid grid-cols-2 gap-2.5">
+          <Button onClick={() => openCapture({ kind: "ingreso" })} style={{ background: T.green, color: "#fff", boxShadow: "0 8px 20px color-mix(in srgb, var(--green) 28%, transparent)" }}>
+            <Plus size={19} strokeWidth={2.8} /> Entró plata
+          </Button>
+          <Button variant="soft" onClick={() => openCapture({ kind: "salida" })}>
+            <Minus size={19} strokeWidth={2.8} /> Gasté
+          </Button>
         </div>
-        <p style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: "clamp(32px, 9vw, 44px)", lineHeight: 1, color: T.text }}>${totalHormiga.toLocaleString("es-CO")}</p>
-        <p className="text-xs mt-1" style={{ color: T.textFaint }}>lo que se te va en cosas chiquitas — papas, gaseosas, antojos.</p>
-        <div className="mt-4"><QuickAddRow onAdd={addGastoHormiga} color={CAT.alerta} prefix="GASTO://" placeholder="ej: papas 5000... o dilo en voz alta" caption="escribe qué compraste y el valor al final." /></div>
-        {gastosHormiga.length > 0 && (
-          <div className="flex flex-col gap-2 mt-4">
-            {gastosHormiga.slice(-5).reverse().map((g) => (
-              <div key={g.id} className="flex justify-between items-center text-sm" style={{ borderTop: `1px solid ${T.line}`, paddingTop: 8 }}>
-                <span style={{ color: T.text }}>{g.desc}</span>
-                <span style={{ color: T.textDim, fontFamily: T.mono }}>${g.amount.toLocaleString("es-CO")}</span>
-              </div>
-            ))}
-            {gastosHormiga.length > 5 && (
-              <p className="text-[11px] text-center mt-1" style={{ color: T.textFaint, fontFamily: T.mono }}>+{gastosHormiga.length - 5} más este mes (ya están sumados arriba)</p>
-            )}
+      )}
+
+      <CollectionState coll={finances} what="la plata">
+        <section className="card p-4">
+          <div className="flex items-center justify-between -mx-1">
+            <button onClick={() => mover(-1)} aria-label="Mes anterior" className="w-11 h-11 flex items-center justify-center rounded-full tap" style={{ background: T.surface2 }}>
+              <ChevronLeft size={20} color="var(--dim)" />
+            </button>
+            <p className="text-[16px] font-bold" style={{ color: T.text }}>{cap(nombreMes(ym.y, ym.m))}</p>
+            <button onClick={() => mover(1)} disabled={esActual} aria-label="Mes siguiente" className="w-11 h-11 flex items-center justify-center rounded-full tap" style={{ background: T.surface2, opacity: esActual ? 0.35 : 1 }}>
+              <ChevronRight size={20} color="var(--dim)" />
+            </button>
           </div>
-        )}
-      </Panel>
-
-      <Panel className="p-5">
-        <p className="text-xs" style={{ color: T.textDim }}>Ingresos totales</p>
-        <p className="text-3xl mt-1" style={{ fontFamily: "'Bebas Neue', sans-serif", color: T.text }}>${totalIngresos.toLocaleString("es-CO")}</p>
-        <div className="flex items-center gap-5 mt-4">
-          <Donut segments={ingresosConColor} />
-          <div className="flex-1 flex flex-col gap-2.5">
-            {ingresosConColor.map((i) => (
-              <div key={i.id} className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5" style={{ color: T.textDim }}><span className="w-2 h-2 rounded-full" style={{ background: i.color }} />{i.desc}</span>
-                <span style={{ color: T.text }}>${i.amount.toLocaleString("es-CO")} · {i.pct}%</span>
-              </div>
-            ))}
+          <p className="mt-4 text-[14px] font-bold" style={{ color: T.dim }}>Disponible del mes</p>
+          <p className="text-[42px] font-extrabold leading-none mt-1" style={{ color: mes.disponible < 0 ? T.brand : T.text, letterSpacing: "-0.035em" }}>{formatPesos(disponible)}</p>
+          <div className="grid grid-cols-3 gap-2 mt-4">
+            <Stat label="Entró" value={mes.totalIngresos} color={T.green} />
+            <Stat label="Salió" value={mes.totalGastos} color={T.text} />
+            <Stat label="Hormiga" value={mes.totalHormiga} color={T.orange} />
           </div>
-        </div>
-        <div className="mt-4"><QuickAddRow onAdd={addIngreso} color={T.green} prefix="INGRESO://" placeholder="ej: patrocinio 500000... o dilo en voz alta" caption="de dónde vino y cuánto — al final." /></div>
-      </Panel>
+        </section>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div><p className="text-xs" style={{ color: T.textFaint }}>Gastos del mes</p><p className="text-lg font-bold mt-1" style={{ color: T.red }}>${totalGastos.toLocaleString("es-CO")}</p></div>
-        <div>
-          <p className="text-xs" style={{ color: T.textFaint }}>Disponible</p>
-          <p className="text-lg font-bold mt-1" style={{ color: disponible >= 0 ? T.green : T.red }}>${disponible.toLocaleString("es-CO")}</p>
-          <p className="text-[10px] mt-0.5" style={{ color: T.textFaint, fontFamily: T.mono }}>ingresos (${totalIngresos.toLocaleString("es-CO")}) − gastos del mes (${totalGastos.toLocaleString("es-CO")})</p>
-        </div>
-      </div>
+        {esActual && <MetaDia ingresosHoy={dia.ingresos} settings={settings} />}
 
-      <div>
-        <SectionHeader title="OTROS GASTOS" />
-        <div className="flex flex-col gap-2.5">
-          {gastosOtros.map((g) => (
-            <div key={g.id} className="flex justify-between items-center rounded-2xl px-3.5 py-3" style={{ background: "rgba(255,255,255,0.03)" }}>
-              <span className="text-sm" style={{ color: T.text }}>{g.desc}</span><span className="text-sm" style={{ color: T.textDim }}>${g.amount.toLocaleString("es-CO")}</span>
+        <section className="flex flex-col gap-4">
+          <SectionTitle className="!mb-0">Movimientos</SectionTitle>
+          {mes.items.length === 0 && (
+            <div className="card px-4">
+              <Empty icon={Receipt}>{esActual ? "Todavía no hay movimientos este mes. Anota el primero arriba." : "No hay movimientos en este mes."}</Empty>
+            </div>
+          )}
+          {byDay(mes.items).map((grp) => (
+            <div key={grp.date || "sin"}>
+              <p className="text-[14px] font-bold mb-2" style={{ color: T.dim }}>{grp.date ? formatRelativo(grp.date, now) : "Sin fecha"}</p>
+              <List>
+                {grp.items.map((f) => (
+                  <MoneyRow key={f.id} item={f} onOpen={() => editor.open("money", f.id)} />
+                ))}
+              </List>
             </div>
           ))}
-        </div>
-        <div className="mt-3"><QuickAddRow onAdd={addGasto} color={T.red} prefix="GASTO://" placeholder="ej: equipo de streaming 200000..." caption="gastos más grandes o poco frecuentes, no hormiga." /></div>
-      </div>
+        </section>
+      </CollectionState>
+
+      {editor.sheet}
     </div>
+  );
+}
+
+function Stat({ label, value, color }) {
+  return (
+    <div className="rounded-2xl px-3 py-2.5 min-w-0" style={{ background: T.surface2 }}>
+      <p className="text-[12px] font-semibold" style={{ color: T.dim }}>{label}</p>
+      <p className="text-[14px] font-extrabold truncate" style={{ color }}>{formatPesos(value)}</p>
+    </div>
+  );
+}
+
+function MetaDia({ ingresosHoy, settings }) {
+  const meta = settings.metaDinero;
+  const [editando, setEditando] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  const pct = meta > 0 ? Math.min(100, Math.round((ingresosHoy / meta) * 100)) : 0;
+
+  const guardar = async () => {
+    const p = parseAmount(draft);
+    if (!p) return setError("Escribe un valor, ej: 150000 o 150 mil");
+    try {
+      await settings.set("meta_dinero_dia", p.amount);
+      setEditando(false);
+      setError("");
+    } catch (e) {
+      console.error(e);
+      setError("No se pudo guardar. Intenta otra vez.");
+    }
+  };
+
+  return (
+    <section className="card p-4">
+      <div className="flex items-center justify-between">
+        <p className="text-[14px] font-bold" style={{ color: T.dim }}>Meta de hoy</p>
+        {!editando && (
+          <button
+            onClick={() => {
+              setDraft(String(meta));
+              setEditando(true);
+            }}
+            className="flex items-center gap-1.5 h-10 px-3 -mr-2 rounded-full text-[13px] font-bold tap"
+            style={{ color: T.text, background: T.surface2 }}
+          >
+            <Pencil size={14} /> Cambiar
+          </button>
+        )}
+      </div>
+      {editando ? (
+        <div className="mt-3 flex flex-col gap-2.5">
+          <TextInput value={draft} onChange={setDraft} onKeyDown={(e) => e.key === "Enter" && guardar()} inputMode="numeric" autoFocus aria-label="Meta diaria" />
+          <div className="flex gap-2">
+            <Button onClick={guardar} className="flex-1">Guardar</Button>
+            <Button variant="soft" onClick={() => setEditando(false)}>Cancelar</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2 flex items-center gap-4">
+          <Ring pct={pct} size={78} stroke={8} color="var(--green)" track="var(--surface-2)">
+            <span className="text-[17px] font-extrabold" style={{ color: T.text }}>{pct}%</span>
+          </Ring>
+          <p style={{ color: T.text }}>
+            <span className="block text-[26px] font-extrabold leading-tight">{formatPesos(ingresosHoy)}</span>
+            <span className="text-[15px] font-medium" style={{ color: T.dim }}>de {formatPesos(meta)}</span>
+          </p>
+        </div>
+      )}
+      {error && <p className="mt-2 text-[13px] font-semibold" style={{ color: T.brand }}>{error}</p>}
+    </section>
   );
 }

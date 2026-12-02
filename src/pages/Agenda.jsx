@@ -1,45 +1,72 @@
-import { Trash2 } from "lucide-react";
-import { CodeLabel, EditorialImage, GraffitiMark } from "../components/brand.jsx";
-import { T, CAT } from "../lib/tokens.js";
-import { formatHoyLargo } from "../lib/date.js";
-import { useEvents } from "../hooks/useEvents.js";
-import { Rise, QuickAddRow, EmptyState } from "../components/ui.jsx";
+// AGENDA — citas, grabaciones y streams con día y hora.
+
+import { useState } from "react";
+import { ChevronDown, Coffee } from "lucide-react";
+import { T } from "../lib/tokens.js";
+import { useData } from "../data/DataProvider.jsx";
+import { groupEvents, byDay } from "../lib/selectors.js";
+import { formatLargo, formatRelativo } from "../lib/date.js";
+import CaptureBox from "../components/CaptureBox.jsx";
+import { IconAgenda } from "../components/icons.jsx";
+import { EventRow } from "../components/rows.jsx";
+import { useEditor } from "../components/sheets.jsx";
+import { PageHeader, SectionTitle, Empty, CollectionState, List } from "../components/ui.jsx";
+
+const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
 
 export default function Agenda() {
-  const { items: agendaHoy, add, remove } = useEvents();
+  const { events, today, now } = useData();
+  const editor = useEditor();
+  const g = groupEvents(events.items, today);
+  const [verPasados, setVerPasados] = useState(false);
+  const row = (e) => <EventRow key={e.id} ev={e} now={now} onOpen={() => editor.open("event", e.id)} />;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="relative overflow-visible rounded-md" style={{ border: `1px solid ${T.line}` }}>
-        <EditorialImage src="/assets/photos/streaming.jpg" alt="Setup de streaming" height={150} />
-        <div className="absolute inset-0 rounded-md pointer-events-none" style={{ background: "linear-gradient(180deg, rgba(5,5,5,0.2), rgba(5,5,5,0.92) 85%)" }} />
-        <div className="absolute top-3 left-3"><CodeLabel text="CTRL//04" color={T.text} /></div>
-        <div className="absolute bottom-3 left-4">
-          <GraffitiMark text="On air soon" color={CAT.agenda} size={20} rotate={2} />
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 rise">
+      <PageHeader title="Agenda" subtitle={cap(formatLargo(today))} icon={IconAgenda} color={T.blue} photo="/assets/photos/streaming.jpg" photoPosition="center 40%" />
 
-      <div>
-        <h1 className="leading-none" style={{ color: T.text, fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 0.5 }}>Agenda</h1>
-        <span className="inline-block mt-1" style={{ width: 34, height: 3, background: CAT.agenda }} />
-        <p className="text-sm mt-0.5" style={{ color: T.textDim }}>{formatHoyLargo()}</p>
-      </div>
+      <CaptureBox forced="agenda" placeholder="Ej: grabar con Andrés mañana 3pm" hint="Entiende «mañana», «el viernes», «12 de noviembre», «3pm», «a las 4 de la tarde», «esta noche»." />
 
-      <QuickAddRow onAdd={add} color={CAT.agenda} prefix="AGENDA://" placeholder="qué tienes... o dilo en voz alta" caption="se agrega a hoy — le pones la hora después." />
+      <CollectionState coll={events} what="la agenda">
+        <section>
+          <SectionTitle>Hoy</SectionTitle>
+          {g.hoy.length ? <List>{g.hoy.map(row)}</List> : <div className="card px-4"><Empty icon={Coffee}>Nada agendado para hoy.</Empty></div>}
+        </section>
 
-      <div className="flex flex-col gap-3.5">
-        {agendaHoy.map((a, i) => (
-          <Rise i={i} key={a.id} className="flex items-center gap-3">
-            <span className="w-16 shrink-0 text-xs font-medium" style={{ color: T.textFaint }}>{a.time}</span>
-            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: a.type === "stream" ? T.green : a.type === "record" ? T.violet : T.textFaint }} />
-            <span className="text-sm flex-1 min-w-0" style={{ color: T.text }}>{a.title}</span>
-            <button onClick={() => remove(a.id)} title="Eliminar" className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 active:scale-90 transition-transform" style={{ background: "rgba(255,255,255,0.05)" }}>
-              <Trash2 size={11} color={T.textFaint} />
+        <section className="flex flex-col gap-4">
+          <SectionTitle className="!mb-0">Próximos</SectionTitle>
+          {g.proximos.length === 0 && <p className="text-[15px] -mt-2" style={{ color: T.dim }}>Nada más adelante todavía.</p>}
+          {byDay(g.proximos).map((grp) => (
+            <div key={grp.date}>
+              <p className="text-[14px] font-bold mb-2" style={{ color: T.dim }}>
+                {["Mañana", "Pasado mañana"].includes(formatRelativo(grp.date, now)) ? `${formatRelativo(grp.date, now)} · ${formatLargo(grp.date)}` : cap(formatLargo(grp.date))}
+              </p>
+              <List>{grp.items.map(row)}</List>
+            </div>
+          ))}
+        </section>
+
+        {g.pasados.length > 0 && (
+          <section>
+            <button onClick={() => setVerPasados((v) => !v)} className="flex items-center gap-1.5 h-11 tap text-[15px] font-bold" style={{ color: T.dim }} aria-expanded={verPasados}>
+              <ChevronDown size={18} style={{ transform: verPasados ? "rotate(180deg)" : "none", transition: "transform 150ms" }} />
+              Pasados ({g.pasados.length})
             </button>
-          </Rise>
-        ))}
-        {agendaHoy.length === 0 && <EmptyState text="Nada agendado para hoy todavía." />}
-      </div>
+            {verPasados && (
+              <div className="flex flex-col gap-4 mt-2 opacity-80 fade-in">
+                {byDay(g.pasados).map((grp) => (
+                  <div key={grp.date}>
+                    <p className="text-[14px] font-bold mb-2" style={{ color: T.faint }}>{cap(formatLargo(grp.date))}</p>
+                    <List>{grp.items.map(row)}</List>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </CollectionState>
+
+      {editor.sheet}
     </div>
   );
 }

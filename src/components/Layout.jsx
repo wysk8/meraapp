@@ -1,130 +1,166 @@
-import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Menu, X, Bell, Focus } from "lucide-react";
-import { T, CAT } from "../lib/tokens.js";
-import { NAV, MOBILE_PRIMARY } from "../lib/nav.js";
-import { Barcode } from "./ui.jsx";
-import { BrandPlate } from "./brand.jsx";
-import { useTasks } from "../hooks/useTasks.js";
-import { useContentItems } from "../hooks/useContentItems.js";
+// Estructura de la app: una sola columna centrada y el menú SIEMPRE abajo
+// (en el celular, barra fija; en pantallas grandes, barra flotante centrada).
+// La sección activa se marca con una píldora que se desliza al cambiar.
 
-const GRAIN_SVG = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E`;
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Plus, X, User } from "lucide-react";
+import { T } from "../lib/tokens.js";
+import { toast } from "../lib/toast.js";
+import { vibrar } from "../lib/fx.js";
+import CaptureBox, { ROUTE, SAVED_IN } from "./CaptureBox.jsx";
+import { Toaster } from "./ui.jsx";
+import { IconHoy, IconVueltas, IconAgenda, IconPlata, IconContenido } from "./icons.jsx";
+
+export const NAV = [
+  { path: "/", label: "Hoy", icon: IconHoy, color: T.orange },
+  { path: "/pendientes", label: "Vueltas", icon: IconVueltas, color: T.brand },
+  { path: "/agenda", label: "Agenda", icon: IconAgenda, color: T.blue },
+  { path: "/plata", label: "Plata", icon: IconPlata, color: T.green },
+  { path: "/contenido", label: "Contenido", icon: IconContenido, color: T.orange },
+];
+
+const SHEET_TITLE = { ingreso: "Entró plata", salida: "Gasté" };
 
 export default function Layout() {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [focus, setFocus] = useState(false);
+  const [sheet, setSheet] = useState(null); // null | { forced, kind }
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { items: pendientes } = useTasks();
-  const { items: contentItems } = useContentItems();
 
-  const notifications = [
-    ...pendientes.filter((p) => p.must && !p.completed).map((p) => ({ id: `p-${p.id}`, text: `Pendiente urgente: ${p.title}`, color: CAT.alerta, to: "/pendientes" })),
-    ...contentItems.filter((c) => c.stage === "REVISION").map((c) => ({ id: `c-${c.id}`, text: `En revisión: ${c.title}`, color: CAT.contenido, to: "/contenido" })),
-  ];
+  const openCapture = useCallback((opts = {}) => {
+    vibrar(10);
+    setSheet(opts);
+  }, []);
+
+  const onSaved = (r) => {
+    setSheet(null);
+    const route = ROUTE[r.type];
+    const aqui = pathname === route.split("?")[0];
+    toast(`Guardado en ${SAVED_IN[r.type]}`, aqui ? {} : { action: "Ver", onAction: () => navigate(route) });
+  };
+
+  useEffect(() => {
+    setSheet(null);
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = (e) => e.key === "Escape" && setSheet(null);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [sheet]);
+
+  // ---------- píldora que se desliza ----------
+  const navRef = useRef(null);
+  const [pill, setPill] = useState(null);
+  const activeIndex = NAV.findIndex((n) => (n.path === "/" ? pathname === "/" : pathname.startsWith(n.path)));
+  useLayoutEffect(() => {
+    const measure = () => {
+      const nav = navRef.current;
+      const el = nav?.querySelector(`[data-nav="${activeIndex}"]`);
+      if (!nav || !el) return setPill(null);
+      const a = nav.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      setPill({ left: b.left - a.left, width: b.width, color: NAV[activeIndex].color });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [activeIndex]);
 
   return (
-    <div className="relative overflow-x-hidden" style={{ background: `radial-gradient(circle at 12% -5%, rgba(204,255,26,0.06), transparent 38%), radial-gradient(circle at 90% 105%, rgba(141,124,246,0.06), transparent 40%), ${T.bg}`, minHeight: "100vh" }}>
-      <div className="fixed inset-0 pointer-events-none" style={{ backgroundImage: `url("${GRAIN_SVG}")`, opacity: 0.1, mixBlendMode: "overlay", zIndex: 1 }} />
-      <div className="fixed inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.55) 100%)", zIndex: 1 }} />
+    <div className="min-h-screen" style={{ background: T.bg }}>
+      <main
+        className="max-w-[640px] mx-auto px-4 md:px-6 pb-[168px] md:pb-32 screen-in"
+        key={pathname}
+        style={{ paddingTop: pathname === "/" ? 0 : "max(16px, env(safe-area-inset-top, 0px))" }}
+      >
+        <Outlet context={{ openCapture }} />
+      </main>
 
-      <div className="flex max-w-[1200px] mx-auto relative" style={{ zIndex: 2 }}>
-        <aside className="hidden md:flex flex-col w-56 shrink-0 p-5 gap-6 relative overflow-y-auto sticky top-0" style={{ borderRight: `1px solid ${T.line}`, height: "100vh" }}>
-          <BrandPlate />
-          <nav className="flex flex-col gap-1">
-            {NAV.map((n, i) => (
-              <NavLink key={n.path} to={n.path} end={n.path === "/"} className={({ isActive }) => "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-left transition-colors"}
-                style={({ isActive }) => ({ background: isActive ? T.greenSoft : "transparent", color: isActive ? T.green : T.textDim })}>
-                <span style={{ fontFamily: T.mono, fontSize: 10, width: 14 }}>{String(i + 1).padStart(2, "0")}</span>
-                <n.icon size={17} />{n.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="mt-auto relative">
-            <Barcode color={T.green} opacity={0.6} width={130} height={20} />
-            <p className="text-[9px] mt-1.5" style={{ color: T.textFaint, fontFamily: T.mono, letterSpacing: 0.5 }}>04°42'N 74°04'W — BOGOTÁ</p>
-            <p className="text-[11px] mt-2" style={{ color: T.textFaint }}>Centro de control · v1.0</p>
-          </div>
-        </aside>
+      {/* ---------- Celular: botón anotar ---------- */}
+      <button
+        onClick={() => openCapture()}
+        aria-label="Anotar algo"
+        className="md:hidden fixed right-4 z-20 h-14 pl-4 pr-5 rounded-full flex items-center gap-2 text-[15px] font-bold tap"
+        style={{ bottom: "calc(88px + env(safe-area-inset-bottom, 0px))", background: T.brand, color: T.onBrand, boxShadow: "0 10px 28px color-mix(in srgb, var(--brand) 40%, transparent)" }}
+      >
+        <Plus size={22} strokeWidth={2.6} /> Anotar
+      </button>
 
-        <div className="flex-1 min-w-0 flex flex-col">
-          <header className="sticky top-0 z-10" style={{ background: "rgba(5,5,5,0.9)", backdropFilter: "blur(10px)", borderBottom: `1px solid ${T.line}` }}>
-            <div className="flex items-center justify-between px-4 md:px-6 pt-4 pb-2.5 gap-3">
-              <div className="min-w-0">
-                <p className="truncate" style={{ color: T.text, fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, lineHeight: 1 }}>¡QUÉ MÁS, MERA!</p>
-                <span className="inline-block mt-1" style={{ width: 46, height: 3, background: T.green }} />
-              </div>
-              <div className="flex items-center gap-2 shrink-0 relative">
-                <button onClick={() => setFocus(!focus)} className="hidden sm:flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg active:scale-95 transition-transform" style={{ background: focus ? T.green : "transparent", color: focus ? "#04220F" : T.textDim, border: `1.5px solid ${focus ? T.green : T.line}` }}><Focus size={13} /> ENFOQUE</button>
-                <button onClick={() => setNotifOpen((v) => !v)} className="w-9 h-9 rounded-full flex items-center justify-center relative active:scale-90 transition-transform" style={{ border: `1px solid ${T.line}` }}>
-                  <Bell size={16} color={T.textDim} />
-                  {notifications.length > 0 && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold" style={{ background: T.green, color: "#04220F" }}>{notifications.length}</span>
-                  )}
-                </button>
-                {notifOpen && (
-                  <>
-                    <div className="fixed inset-0 z-30" onClick={() => setNotifOpen(false)} />
-                    <div className="absolute top-11 right-0 w-64 rounded-md p-3 z-40" style={{ background: "#101012", border: `1px solid ${T.cardBorder}` }}>
-                      <p className="text-xs font-semibold mb-2" style={{ color: T.textDim }}>NOTIFICACIONES</p>
-                      {notifications.length === 0 && <p className="text-xs" style={{ color: T.textFaint }}>Nada pendiente por ahora.</p>}
-                      <div className="flex flex-col gap-2">
-                        {notifications.map((n) => (
-                          <button key={n.id} onClick={() => { navigate(n.to); setNotifOpen(false); }} className="flex items-start gap-2 text-left text-xs" style={{ color: T.text }}>
-                            <span className="mt-1 w-1.5 h-1.5 rounded-full shrink-0" style={{ background: n.color }} />
-                            {n.text}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          </header>
-
-          <main className="flex-1 px-4 md:px-6 py-4 pb-24 md:pb-8" style={{ animation: "screenIn 0.35s ease" }}>
-            <Outlet context={{ focus }} />
-          </main>
-        </div>
-      </div>
-
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 flex items-stretch z-20" style={{ background: "rgba(9,10,12,0.92)", backdropFilter: "blur(10px)", borderTop: `1px solid ${T.line}` }}>
-        {MOBILE_PRIMARY.map((path) => {
-          const n = NAV.find((x) => x.path === path);
-          return (
-            <NavLink key={path} to={path} end={path === "/"} className="flex-1 flex flex-col items-center justify-center gap-1 py-2.5 active:scale-90 transition-transform">
+      {/* ---------- Menú abajo ---------- */}
+      <nav
+        aria-label="Secciones"
+        className="fixed z-20 inset-x-0 bottom-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:bottom-5 md:rounded-[28px] md:card"
+        style={{ background: T.surface, borderTop: `1px solid ${T.line}`, paddingBottom: "max(6px, env(safe-area-inset-bottom, 0px))", boxShadow: "0 10px 30px rgba(0,0,0,0.12)" }}
+      >
+        <div ref={navRef} className="relative flex items-center gap-1 px-1.5 pt-1.5 md:p-1.5">
+          {pill && (
+            <span
+              aria-hidden
+              className="absolute top-1.5 md:top-1.5 h-[60px] rounded-2xl"
+              style={{ left: pill.left, width: pill.width, background: `color-mix(in srgb, ${pill.color} 13%, transparent)`, transition: "left 320ms cubic-bezier(0.34, 1.4, 0.5, 1), width 320ms, background-color 320ms" }}
+            />
+          )}
+          {NAV.map((n, i) => (
+            <NavLink key={n.path} to={n.path} end={n.path === "/"} data-nav={i} onClick={() => vibrar(8)} className="relative flex-1 md:flex-none tap rounded-2xl">
               {({ isActive }) => (
-                <>
-                  <n.icon size={18} color={isActive ? T.green : T.textFaint} />
-                  <span className="text-[10px]" style={{ color: isActive ? T.green : T.textFaint }}>{n.label}</span>
-                </>
+                <span className="flex flex-col items-center justify-center gap-1 h-[60px] md:w-[92px]">
+                  <span className={isActive ? "pop-in" : ""} key={isActive ? "on" : "off"}>
+                    <n.icon size={25} filled={isActive} color={isActive ? n.color : "var(--faint)"} />
+                  </span>
+                  <span className="text-[11px] font-bold" style={{ color: isActive ? T.text : T.dim }}>{n.label}</span>
+                </span>
               )}
             </NavLink>
-          );
-        })}
-        <button onClick={() => setMoreOpen(true)} className="flex-1 flex flex-col items-center justify-center gap-1 py-2.5 active:scale-90 transition-transform">
-          <Menu size={18} color={T.textFaint} /><span className="text-[10px]" style={{ color: T.textFaint }}>Más</span>
-        </button>
+          ))}
+          <span className="hidden md:block w-px h-9 mx-1" style={{ background: T.line }} />
+          <NavLink to="/perfil" aria-label="Mi perfil" className="hidden md:flex tap rounded-2xl">
+            {({ isActive }) => (
+              <span className="flex flex-col items-center justify-center gap-1 h-[60px] w-[72px] rounded-2xl" style={{ background: isActive ? T.surface2 : "transparent" }}>
+                <User size={22} color={isActive ? "var(--text)" : "var(--faint)"} />
+                <span className="text-[11px] font-bold" style={{ color: isActive ? T.text : T.dim }}>Perfil</span>
+              </span>
+            )}
+          </NavLink>
+          <button onClick={() => openCapture()} className="hidden md:flex h-[52px] ml-1 pl-4 pr-5 rounded-[20px] items-center gap-2 text-[15px] font-bold tap" style={{ background: T.brand, color: T.onBrand }}>
+            <Plus size={20} strokeWidth={2.6} /> Anotar
+          </button>
+        </div>
       </nav>
 
-      {moreOpen && (
-        <div className="md:hidden fixed inset-0 z-30 flex items-end" style={{ background: "rgba(0,0,0,0.6)" }} onClick={() => setMoreOpen(false)}>
-          <div className="w-full rounded-t-none p-5" style={{ background: "#101012", border: `1px solid ${T.cardBorder}`, borderBottom: "none" }} onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-4">
-              <p className="font-semibold" style={{ color: T.text }}>Más secciones</p>
-              <button onClick={() => setMoreOpen(false)} className="active:scale-90 transition-transform"><X size={18} color={T.textFaint} /></button>
+      {/* ---------- Hoja para anotar (arriba, para que el teclado no la tape) ---------- */}
+      {sheet && (
+        <div className="fixed inset-0 z-40 flex items-start md:justify-center md:pt-[14vh] fade-in" style={{ background: "rgba(10,10,12,0.55)", backdropFilter: "blur(3px)" }} onClick={() => setSheet(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Anotar"
+            className="w-full md:max-w-xl px-4 pb-5 rounded-b-[30px] md:rounded-[30px] sheet-down"
+            style={{ background: T.bg, paddingTop: "calc(12px + env(safe-area-inset-top, 0px))" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-[21px] font-extrabold" style={{ color: T.text }}>{SHEET_TITLE[sheet.kind] || "Anotar"}</p>
+              <button onClick={() => setSheet(null)} aria-label="Cerrar" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center tap">
+                <X size={22} color={T.dim} />
+              </button>
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              {NAV.filter((n) => !MOBILE_PRIMARY.includes(n.path)).map((n) => (
-                <button key={n.path} onClick={() => { navigate(n.path); setMoreOpen(false); }} className="flex flex-col items-center gap-2 p-3 rounded-2xl active:scale-95 transition-transform" style={{ border: `1px solid ${T.line}` }}>
-                  <n.icon size={18} color={T.textDim} /><span className="text-[11px]" style={{ color: T.textDim }}>{n.label}</span>
-                </button>
-              ))}
-            </div>
+            <CaptureBox
+              autoFocus
+              examples={!sheet.forced && !sheet.kind}
+              forced={sheet.forced || null}
+              initialKind={sheet.kind || null}
+              placeholder={sheet.kind === "ingreso" ? "Ej: donaciones del stream 50 mil" : sheet.kind ? "Ej: almuerzo 15000" : undefined}
+              hint={sheet.kind ? "Escribe en qué y cuánto. Lo puedes cambiar antes de guardar." : undefined}
+              onSaved={onSaved}
+            />
           </div>
         </div>
       )}
+
+      <Toaster />
     </div>
   );
 }

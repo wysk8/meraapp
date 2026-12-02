@@ -1,25 +1,32 @@
-// Detecta la plataforma mencionada en una frase natural y la separa del
-// texto, igual que "papas 5000" separa la descripción del monto en Plata.
+// Detecta la plataforma mencionada en una frase.
 // "video de carreras kick" → { platform: "Kick", title: "video de carreras" }
+// Los nombres de red se quitan del título; las palabras de formato
+// ("short", "reel") se dejan porque dicen qué es la pieza.
 
+import { norm, findWord, removeSpans } from "./text.js";
+
+// El orden importa: una red explícita gana sobre un formato
+// ("short del bug para tiktok" → TikTok).
 const KEYWORDS = [
-  { re: /\bshorts?\b/i, contenido: "Shorts", texto: "YouTube" },
-  { re: /\byoutube|yt\b/i, contenido: "YouTube", texto: "YouTube" },
-  { re: /\bkick\b/i, contenido: "Kick", texto: "Kick" },
-  { re: /\btiktok|tik\s*tok\b/i, contenido: "TikTok", texto: "TikTok" },
-  { re: /\binstagram|insta\b|\breels?\b|\big\b/i, contenido: "Reels", texto: "Instagram" },
+  { core: "tiktok|tik tok", contenido: "TikTok", texto: "TikTok", strip: true },
+  { core: "kick", contenido: "Kick", texto: "Kick", strip: true },
+  { core: "instagram|insta|ig", contenido: "Reels", texto: "Instagram", strip: true },
+  { core: "shorts?", contenido: "Shorts", texto: "YouTube", strip: false },
+  { core: "reels?", contenido: "Reels", texto: "Instagram", strip: false },
+  { core: "youtube|yt", contenido: "YouTube", texto: "YouTube", strip: true },
 ];
 
-// variant: "contenido" usa las claves exactas de PLATFORM_GRADIENT/ICON
-// (Kick/YouTube/Shorts/TikTok/Reels). "texto" usa nombres simples para
-// mostrar en Ideas (Kick/YouTube/TikTok/Instagram), que ahí es solo texto.
+// variant "contenido": Kick / YouTube / Shorts / TikTok / Reels (columna content.platform).
+// variant "texto": Kick / YouTube / TikTok / Instagram (para Ideas).
 export function detectPlatform(text, variant = "contenido") {
+  const s = norm(text);
   for (const k of KEYWORDS) {
-    const match = text.match(k.re);
-    if (match) {
-      const title = (text.slice(0, match.index) + text.slice(match.index + match[0].length)).replace(/\s+/g, " ").trim();
-      return { platform: k[variant], title: title || text.trim() };
-    }
+    const f = findWord(s, k.core);
+    if (!f) continue;
+    let platform = k[variant];
+    if (k.core.startsWith("youtube") && variant === "contenido" && findWord(s, "shorts?")) platform = "Shorts";
+    const title = k.strip ? removeSpans(text, [f]) : String(text).trim();
+    return { platform, title: title || String(text).trim() };
   }
   return null;
 }
