@@ -1,8 +1,8 @@
 // Piezas visuales compartidas. Todo con zonas de toque de 44 px o más.
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Check, User, RotateCcw, X } from "lucide-react";
+import { Link, useOutletContext } from "react-router-dom";
+import { Check, User, RotateCcw, X, Plus } from "lucide-react";
 import { T, PLATFORM_COLOR } from "../lib/tokens.js";
 import { subscribeToasts } from "../lib/toast.js";
 import { vibrar, confetiDesde } from "../lib/fx.js";
@@ -31,6 +31,33 @@ export function Photo({ src, position = "center", zoom = 1.18, className = "", f
   );
 }
 
+
+// Botones de arriba a la derecha en todas las pantallas: Anotar (+) y Mi perfil.
+// onDark: sobre foto o portada oscura.
+export function HeaderActions({ onDark = false, sinPerfil = false }) {
+  const { openCapture } = useOutletContext() || {};
+  const glass = { background: "rgba(15,15,17,0.45)", backdropFilter: "blur(8px)", border: "1px solid rgba(243,241,236,0.14)" };
+  return (
+    <div className="flex items-center gap-2 shrink-0">
+      {openCapture && (
+        <button
+          onClick={() => openCapture()}
+          aria-label="Anotar algo"
+          className="w-11 h-11 rounded-full flex items-center justify-center tap"
+          style={{ background: T.brand, boxShadow: "0 6px 18px color-mix(in srgb, var(--brand) 40%, transparent)" }}
+        >
+          <Plus size={23} color="#fff" strokeWidth={2.8} />
+        </button>
+      )}
+      {!sinPerfil && (
+        <Link to="/perfil" aria-label="Mi perfil" className={`w-11 h-11 rounded-full flex items-center justify-center tap ${onDark ? "" : "card"}`} style={onDark ? glass : { borderRadius: 999 }}>
+          <User size={19} color={onDark ? "#F3F1EC" : "var(--dim)"} />
+        </Link>
+      )}
+    </div>
+  );
+}
+
 // ---------- Títulos ----------
 export function PageHeader({ title, subtitle, icon: Icon, color = T.brand, photo, photoPosition, children, sinPerfil = false }) {
   if (photo) {
@@ -39,11 +66,7 @@ export function PageHeader({ title, subtitle, icon: Icon, color = T.brand, photo
         <Photo src={photo} position={photoPosition} moving />
         <div className="absolute top-3 right-3 flex items-center gap-2">
           {children}
-          {!sinPerfil && (
-            <Link to="/perfil" aria-label="Mi perfil" className="w-11 h-11 rounded-full flex items-center justify-center tap md:hidden" style={{ background: "rgba(15,15,17,0.45)", backdropFilter: "blur(6px)" }}>
-              <User size={19} color="#F3F1EC" />
-            </Link>
-          )}
+          <HeaderActions onDark sinPerfil={sinPerfil} />
         </div>
         <div className="relative flex items-center gap-2.5">
           {Icon && (
@@ -72,7 +95,7 @@ export function PageHeader({ title, subtitle, icon: Icon, color = T.brand, photo
       </div>
       <div className="flex items-center gap-2 shrink-0">
         {children}
-        <ProfileButton className="md:hidden" />
+        <HeaderActions sinPerfil={sinPerfil} />
       </div>
     </header>
   );

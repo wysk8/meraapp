@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import { ChevronRight, Check, Flame, Plus, Minus, User } from "lucide-react";
+import { ChevronRight, Check, Flame, Plus, Minus } from "lucide-react";
 import { T, HABITS, STAGES } from "../lib/tokens.js";
 import { useData } from "../data/DataProvider.jsx";
 import { formatLargo, saludo } from "../lib/date.js";
@@ -19,7 +19,7 @@ import CaptureBox from "../components/CaptureBox.jsx";
 import Ring from "../components/Ring.jsx";
 import { TaskRow, EventRow, ContentRow } from "../components/rows.jsx";
 import { useEditor } from "../components/sheets.jsx";
-import { SectionTitle, Loading, LoadError, Logo, List, Empty, Photo } from "../components/ui.jsx";
+import { SectionTitle, Loading, LoadError, Logo, List, Empty, Photo, HeaderActions } from "../components/ui.jsx";
 import { IconEntro, IconSalio } from "../components/icons.jsx";
 
 const MAX_VUELTAS = 6;
@@ -191,9 +191,7 @@ function Portada({ now, today, finances, meta, dia, estado, prog, openCapture })
             <Logo size={40} />
             <span className="text-[17px] font-extrabold">MeraPela</span>
           </div>
-          <Link to="/perfil" aria-label="Mi perfil" className="w-11 h-11 rounded-full flex items-center justify-center tap md:hidden" style={{ background: "rgba(15,15,17,0.45)", backdropFilter: "blur(6px)" }}>
-            <User size={19} color={H.dim} />
-          </Link>
+          <HeaderActions onDark />
         </div>
 
         <div className="mt-12 flex items-end justify-between gap-4">
@@ -296,7 +294,7 @@ function HabitButton({ habit, habits }) {
       <span className="flex-1 min-w-0">
         <span className="block text-[15px] font-extrabold" style={{ color: hecho ? "#fff" : T.text }}>{habit.label}</span>
         <span className="block text-[12px] font-semibold whitespace-nowrap overflow-hidden text-ellipsis" style={{ color: hecho ? "rgba(255,255,255,0.85)" : err ? T.brand : T.dim }}>
-          {err ? "No se guardó" : hecho ? "¡Hecho!" : "Pendiente"}
+          {err ? "No se guardó" : hecho ? "¡Hecho!" : "Falta"}
         </span>
       </span>
       {racha > 0 && (

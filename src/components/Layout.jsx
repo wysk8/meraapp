@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Plus, X, User } from "lucide-react";
+import { X } from "lucide-react";
 import { T } from "../lib/tokens.js";
 import { toast } from "../lib/toast.js";
 import { vibrar } from "../lib/fx.js";
@@ -72,22 +72,12 @@ export default function Layout() {
   return (
     <div className="min-h-screen" style={{ background: T.bg }}>
       <main
-        className="max-w-[640px] mx-auto px-4 md:px-6 pb-[168px] md:pb-32 screen-in"
+        className="max-w-[640px] mx-auto px-4 md:px-6 pb-[112px] md:pb-32 screen-in"
         key={pathname}
         style={{ paddingTop: pathname === "/" ? 0 : "max(16px, env(safe-area-inset-top, 0px))" }}
       >
         <Outlet context={{ openCapture }} />
       </main>
-
-      {/* ---------- Celular: botón anotar ---------- */}
-      <button
-        onClick={() => openCapture()}
-        aria-label="Anotar algo"
-        className="md:hidden fixed right-4 z-20 h-14 pl-4 pr-5 rounded-full flex items-center gap-2 text-[15px] font-bold tap"
-        style={{ bottom: "calc(88px + env(safe-area-inset-bottom, 0px))", background: T.brand, color: T.onBrand, boxShadow: "0 10px 28px color-mix(in srgb, var(--brand) 40%, transparent)" }}
-      >
-        <Plus size={22} strokeWidth={2.6} /> Anotar
-      </button>
 
       {/* ---------- Menú abajo ---------- */}
       <nav
@@ -115,18 +105,6 @@ export default function Layout() {
               )}
             </NavLink>
           ))}
-          <span className="hidden md:block w-px h-9 mx-1" style={{ background: T.line }} />
-          <NavLink to="/perfil" aria-label="Mi perfil" className="hidden md:flex tap rounded-2xl">
-            {({ isActive }) => (
-              <span className="flex flex-col items-center justify-center gap-1 h-[60px] w-[72px] rounded-2xl" style={{ background: isActive ? T.surface2 : "transparent" }}>
-                <User size={22} color={isActive ? "var(--text)" : "var(--faint)"} />
-                <span className="text-[11px] font-bold" style={{ color: isActive ? T.text : T.dim }}>Perfil</span>
-              </span>
-            )}
-          </NavLink>
-          <button onClick={() => openCapture()} className="hidden md:flex h-[52px] ml-1 pl-4 pr-5 rounded-[20px] items-center gap-2 text-[15px] font-bold tap" style={{ background: T.brand, color: T.onBrand }}>
-            <Plus size={20} strokeWidth={2.6} /> Anotar
-          </button>
         </div>
       </nav>
 

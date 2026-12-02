@@ -28,6 +28,7 @@ Lo de abajo de esta sección es historia. Si algo contradice esta sección, mand
   - **Confeti** (canvas, sin librerías, `src/lib/fx.js`) al marcar una vuelta o un hábito, al completar todo el día y al cumplir la meta de plata (una vez por día). Vibración corta al tocar (si el celular lo permite).
   - Entrada escalonada de bloques, píldora del menú que se desliza, números que suben, llama de la racha animada, brillo en la barra de meta cumplida. Todo se apaga con "reducir movimiento".
   - Plata: botones "Entró plata" / "Gasté" arriba y anillo en la meta del día.
+- **Menú abajo solo con las 5 secciones** (pedido de Felipe): Anotar (+ rojo) y Mi perfil pasaron a dos botones redondos arriba a la derecha de cada pantalla (`HeaderActions` en `ui.jsx`). Ya no hay botón flotante.
 - 71 pruebas (`npm test`); recorrido de 402 toques en celular sin errores.
 
 ### Pendiente
