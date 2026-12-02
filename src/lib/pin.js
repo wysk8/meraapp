@@ -1,9 +1,10 @@
-// PIN de 4 dígitos para abrir la app rápido.
+// PIN de 4 dígitos: es LA forma de entrar a la app.
 //
-// Cómo funciona: el correo y la contraseña se ponen UNA vez (la sesión de
-// Supabase queda guardada en el celular). Desde ahí, la app se abre con el PIN.
-// El PIN protege ESTE dispositivo: se guarda cifrado (SHA-256 con sal) solo
-// aquí, nunca viaja a internet y no reemplaza la contraseña de la cuenta.
+// Modo local (el normal): la primera vez se crea el PIN y se muestra un código
+// de recuperación. Los datos viven en este celular.
+// Modo con cuenta (solo si VITE_SYNC=on): el correo se pone una vez y el PIN
+// abre la app después.
+// El PIN se guarda cifrado (SHA-256 con sal) solo aquí y nunca viaja a internet.
 
 import { loadLocal, saveLocal, removeLocal } from "../services/local.js";
 
@@ -83,6 +84,42 @@ export async function checkPin(pin, now = Date.now()) {
   return { ok: false, intentosRestantes: MAX_FALLOS - n, esperaMs: 0 };
 }
 
-// ¿Ya se le ofreció crear PIN en este dispositivo?
+// ¿Ya se le ofreció crear PIN? (solo modo con cuenta, donde el PIN es opcional)
 export const pinOfrecido = () => Boolean(loadLocal("pin_ofrecido", false));
 export const marcarPinOfrecido = () => saveLocal("pin_ofrecido", true);
+
+// ---------- Código de recuperación ----------
+// Se muestra UNA vez al crear el primer PIN. Si Mera olvida el PIN, con este
+// código crea uno nuevo sin perder nada. Se guarda cifrado, igual que el PIN.
+const REC = "pin_rec";
+const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sin 0/O ni 1/I para no confundir
+
+export const hasRecuperacion = () => Boolean(loadLocal(REC, null));
+
+export async function crearRecuperacion() {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const raw = [...bytes].map((b) => ALFABETO[b % ALFABETO.length]).join("");
+  const codigo = `${raw.slice(0, 4)}-${raw.slice(4)}`;
+  const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+  saveLocal(REC, { salt, hash: await hash(normCodigo(codigo), salt) });
+  return codigo;
+}
+
+const normCodigo = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+export async function checkRecuperacion(codigo) {
+  const r = loadLocal(REC, null);
+  if (!r) return false;
+  return (await hash(normCodigo(codigo), r.salt)) === r.hash;
+}
+
+// Último recurso si se perdieron PIN y código: borra TODO lo de la app en este celular.
+export function borrarTodo() {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("merapela:"))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* nada */
+  }
+}

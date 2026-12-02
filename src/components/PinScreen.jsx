@@ -12,7 +12,7 @@ import { Logo, Photo } from "./ui.jsx";
 const TXT = "#F3F1EC";
 const DIM = "rgba(243,241,236,0.66)";
 
-export default function PinScreen({ mode = "unlock", onDone, onSkip, onForgot, forgotLabel = "Olvidé mi PIN" }) {
+export default function PinScreen({ mode = "unlock", primeraVez = false, onDone, onSkip, skipLabel = "Ahora no", onForgot, forgotLabel = "Olvidé mi PIN" }) {
   const [step, setStep] = useState(mode === "create" ? "create" : "unlock"); // unlock | create | confirm
   const [pin, setPinValue] = useState("");
   const [primero, setPrimero] = useState("");
@@ -90,14 +90,16 @@ export default function PinScreen({ mode = "unlock", onDone, onSkip, onForgot, f
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const titulo = step === "unlock" ? `${saludo()}, Mera` : step === "create" ? "Crea tu PIN" : "Repite tu PIN";
+  const titulo = step === "unlock" ? `${saludo()}, Mera` : step === "create" ? (primeraVez ? "Bienvenido a MeraPela" : "Crea tu PIN") : "Repite tu PIN";
   const sub =
     espera > 0
       ? `Espera ${Math.ceil(espera / 1000)} s para intentar otra vez`
       : step === "unlock"
         ? "Escribe tu PIN para entrar"
         : step === "create"
-          ? "4 números para abrir la app rápido"
+          ? primeraVez
+            ? "Crea un PIN de 4 números para entrar"
+            : "4 números para abrir la app"
           : "Para confirmar";
 
   return (
@@ -136,7 +138,7 @@ export default function PinScreen({ mode = "unlock", onDone, onSkip, onForgot, f
             <div className="flex items-center justify-center">
               {(step === "unlock" && onForgot) || (step !== "unlock" && onSkip) ? (
                 <button onClick={step === "unlock" ? onForgot : onSkip} className="h-[74px] w-full text-[13px] font-bold tap" style={{ color: DIM }}>
-                  {step === "unlock" ? forgotLabel : "Ahora no"}
+                  {step === "unlock" ? forgotLabel : skipLabel}
                 </button>
               ) : null}
             </div>
@@ -149,7 +151,7 @@ export default function PinScreen({ mode = "unlock", onDone, onSkip, onForgot, f
           </div>
           {step !== "unlock" && (
             <p className="mt-5 text-center text-[12px] leading-relaxed" style={{ color: "rgba(243,241,236,0.5)" }}>
-              El PIN se guarda cifrado solo en este celular. Tu cuenta sigue protegida con tu correo y contraseña.
+              El PIN se guarda cifrado solo en este celular y nunca sale de aquí.
             </p>
           )}
         </div>

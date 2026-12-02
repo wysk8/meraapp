@@ -1,5 +1,13 @@
 # CONTEXTO_MERAPELA.md
 
+## v3.1 (2 dic 2026) — solo PIN
+
+- Se quitó el correo para entrar: **la única entrada es el PIN** (obligatorio la primera vez, sin "Ahora no").
+- Al crear el primer PIN se muestra un **código de recuperación** (8 letras/números, guardado cifrado). "Olvidé mi PIN" pide ese código y deja crear un PIN nuevo sin perder nada. Si no hay código: "Borrar todo y empezar de nuevo" con doble confirmación.
+- Mi perfil: Cambiar PIN (se puede cancelar), Código nuevo, Bloquear ahora, **Copia de seguridad** (bajar/cargar .json; no incluye PIN ni código).
+- `supabaseClient.js`: Supabase solo se usa con `VITE_SYNC=on`. Así las variables viejas de Vercel (Supabase pausado) ya no fuerzan el login con correo. No se tocó Vercel ni Supabase.
+- 77 pruebas pasando.
+
 ## ⭐ ESTADO ACTUAL — v3.0.0 (2 dic 2026). LEER ESTO PRIMERO.
 
 Lo de abajo de esta sección es historia. Si algo contradice esta sección, manda esta sección.

@@ -13,7 +13,8 @@ import ResetPassword from "./pages/ResetPassword.jsx";
 import { useAuth } from "./hooks/useAuth.js";
 import { DataProvider } from "./data/DataProvider.jsx";
 import { LockContext } from "./lib/lockContext.js";
-import { hasPin, clearPin, pinOfrecido, marcarPinOfrecido, BLOQUEO_TRAS_MS } from "./lib/pin.js";
+import { hasPin, clearPin, pinOfrecido, marcarPinOfrecido, hasRecuperacion, crearRecuperacion, borrarTodo, BLOQUEO_TRAS_MS } from "./lib/pin.js";
+import { CodigoNuevo, Recuperar } from "./components/Recuperar.jsx";
 import { T } from "./lib/tokens.js";
 
 // Rutas (las de antes siguen funcionando: links guardados, accesos directos).
@@ -38,63 +39,107 @@ export function AppRoutes() {
 }
 
 // Bloqueo con PIN: se pide al abrir la app y al volver tras un rato fuera.
-// La primera vez (sin PIN) se ofrece crear uno, con opción "Ahora no".
-export function PinGate({ children, onForgot, forgotLabel }) {
+// obligatorio (modo local): la primera vez hay que crear el PIN, se muestra el
+// código de recuperación y "Olvidé mi PIN" pide ese código.
+// Con cuenta (VITE_SYNC=on): el PIN es opcional ("Ahora no") y olvidarlo
+// devuelve al correo.
+export function PinGate({ children, obligatorio = false, onForgot, forgotLabel }) {
   const [pinActivo, setPinActivo] = useState(hasPin);
-  const [modo, setModo] = useState(() => (hasPin() ? "unlock" : pinOfrecido() ? null : "offer"));
+  const [modo, setModo] = useState(() => (hasPin() ? "unlock" : obligatorio ? "first" : pinOfrecido() ? null : "offer"));
+  const [codigo, setCodigo] = useState(null);
   const fuera = useRef(null);
 
   useEffect(() => {
     const onVis = () => {
       if (document.visibilityState === "hidden") fuera.current = Date.now();
-      else if (fuera.current && hasPin() && Date.now() - fuera.current > BLOQUEO_TRAS_MS) setModo("unlock");
+      else if (fuera.current && hasPin() && Date.now() - fuera.current > BLOQUEO_TRAS_MS) setModo((m) => m ?? "unlock");
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
+  const nuevoCodigo = useCallback(async () => {
+    setCodigo(await crearRecuperacion());
+    setModo("codigo");
+  }, []);
+
   const api = useMemo(
     () => ({
       pinActivo,
+      obligatorio,
       bloquear: () => hasPin() && setModo("unlock"),
       crearPin: () => setModo("create"),
+      nuevoCodigo,
       quitarPin: () => {
+        if (obligatorio) return;
         clearPin();
         setPinActivo(false);
       },
     }),
-    [pinActivo]
+    [pinActivo, obligatorio, nuevoCodigo]
   );
 
-  const listo = useCallback(() => {
+  const creado = useCallback(async () => {
     setPinActivo(hasPin());
+    marcarPinOfrecido();
+    // Primer PIN en modo local (o tras recuperar sin código guardado): mostrar código.
+    if (obligatorio && !hasRecuperacion()) return nuevoCodigo();
     setModo(null);
-  }, []);
+  }, [obligatorio, nuevoCodigo]);
 
   const olvide = useCallback(async () => {
+    if (obligatorio) return setModo("recuperar");
     clearPin();
     setPinActivo(false);
     setModo(null);
     await onForgot?.();
-  }, [onForgot]);
+  }, [obligatorio, onForgot]);
 
+  const tapado = modo && modo !== "create";
   return (
     <LockContext.Provider value={api}>
       {/* La app sigue montada detrás (no se recarga al desbloquear), pero oculta. */}
-      <div aria-hidden={modo === "unlock" ? true : undefined} style={modo === "unlock" ? { visibility: "hidden" } : undefined}>
+      <div aria-hidden={tapado ? true : undefined} style={tapado ? { visibility: "hidden" } : undefined}>
         {children}
       </div>
-      {modo === "unlock" && <PinScreen mode="unlock" onDone={listo} onForgot={olvide} forgotLabel={forgotLabel} />}
-      {(modo === "offer" || modo === "create") && (
+      {modo === "unlock" && <PinScreen mode="unlock" onDone={() => setModo(null)} onForgot={olvide} forgotLabel={forgotLabel} />}
+      {(modo === "first" || modo === "offer" || modo === "create" || modo === "repin") && (
         <PinScreen
           mode="create"
+          primeraVez={modo === "first"}
+          onDone={creado}
+          onSkip={
+            modo === "offer"
+              ? () => {
+                  marcarPinOfrecido();
+                  setModo(null);
+                }
+              : modo === "create"
+                ? () => setModo(null)
+                : undefined
+          }
+          skipLabel={modo === "create" ? "Cancelar" : "Ahora no"}
+        />
+      )}
+      {modo === "codigo" && codigo && (
+        <CodigoNuevo
+          codigo={codigo}
           onDone={() => {
-            marcarPinOfrecido();
-            listo();
-          }}
-          onSkip={() => {
-            marcarPinOfrecido();
+            setCodigo(null);
             setModo(null);
+          }}
+        />
+      )}
+      {modo === "recuperar" && (
+        <Recuperar
+          onOk={() => {
+            clearPin();
+            setModo("repin");
+          }}
+          onVolver={() => setModo("unlock")}
+          onBorrarTodo={() => {
+            borrarTodo();
+            window.location.reload();
           }}
         />
       )}
@@ -111,8 +156,8 @@ export default function App() {
   if (authRequired && !user) return <Login />;
 
   return (
-    // Con cuenta: "Olvidé mi PIN" cierra la sesión y se vuelve a entrar con el correo.
-    <PinGate onForgot={authRequired ? signOut : undefined} forgotLabel={authRequired ? "Entrar con correo" : "Olvidé mi PIN"}>
+    // Modo local (normal): solo PIN, obligatorio. Con cuenta: "Olvidé mi PIN" vuelve al correo.
+    <PinGate obligatorio={!authRequired} onForgot={authRequired ? signOut : undefined} forgotLabel={authRequired ? "Entrar con correo" : "Olvidé mi PIN"}>
       <DataProvider userId={user?.id ?? null}>
         <BrowserRouter>
           <AppRoutes />

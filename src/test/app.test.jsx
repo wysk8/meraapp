@@ -5,8 +5,10 @@ import { render, screen, fireEvent, within, waitFor, act } from "@testing-librar
 import { MemoryRouter } from "react-router-dom";
 import { DataProvider, UNDO_MS } from "../data/DataProvider.jsx";
 import { AppRoutes, PinGate } from "../App.jsx";
-import { setPin, hasPin } from "../lib/pin.js";
+import { setPin, hasPin, crearRecuperacion, hasRecuperacion } from "../lib/pin.js";
+import { armarCopia, restaurarCopia } from "../lib/backup.js";
 
+// gate: false (sin PIN) | "local" (modo normal: PIN obligatorio) | "cuenta" (con correo, PIN opcional)
 function renderAt(path, { gate = false } = {}) {
   const app = (
     <DataProvider>
@@ -15,7 +17,7 @@ function renderAt(path, { gate = false } = {}) {
       </MemoryRouter>
     </DataProvider>
   );
-  return render(gate ? <PinGate>{app}</PinGate> : app);
+  return render(gate ? <PinGate obligatorio={gate === "local"}>{app}</PinGate> : app);
 }
 
 const stored = (k) => JSON.parse(localStorage.getItem(`merapela:${k}`) || "[]");
@@ -56,27 +58,31 @@ describe("todas las pantallas abren", () => {
   });
 });
 
-describe("PIN", () => {
-  it("la primera vez ofrece crear PIN y se puede saltar", async () => {
-    renderAt("/", { gate: true });
-    expect(await screen.findByRole("dialog", { name: "Crea tu PIN" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Ahora no" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Crea tu PIN" })).toBeNull());
-    expect(hasPin()).toBe(false);
+describe("PIN (modo local: la única forma de entrar)", () => {
+  it("la primera vez obliga a crear PIN: no hay 'Ahora no'", async () => {
+    renderAt("/", { gate: "local" });
+    expect(await screen.findByRole("dialog", { name: "Bienvenido a MeraPela" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ahora no" })).toBeNull();
   });
 
-  it("crear PIN: escribirlo dos veces", async () => {
-    renderAt("/", { gate: true });
-    await screen.findByRole("dialog", { name: "Crea tu PIN" });
+  it("crear PIN, luego muestra el código de recuperación una vez", async () => {
+    renderAt("/", { gate: "local" });
+    await screen.findByRole("dialog", { name: "Bienvenido a MeraPela" });
     teclear("2580");
-    expect(await screen.findByRole("dialog", { name: "Repite tu PIN" })).toBeTruthy();
+    await screen.findByRole("dialog", { name: "Repite tu PIN" });
     teclear("2580");
-    await waitFor(() => expect(hasPin()).toBe(true));
+    const dlg = await screen.findByRole("dialog", { name: "Tu código de recuperación" }, { timeout: 2000 });
+    expect(hasPin()).toBe(true);
+    expect(hasRecuperacion()).toBe(true);
+    expect(within(dlg).getByText(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/)).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Ya lo guardé" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("heading", { level: 1, name: /Mera$/ })).toBeTruthy();
   });
 
   it("si no coinciden, vuelve a empezar", async () => {
-    renderAt("/", { gate: true });
-    await screen.findByRole("dialog", { name: "Crea tu PIN" });
+    renderAt("/", { gate: "local" });
+    await screen.findByRole("dialog", { name: "Bienvenido a MeraPela" });
     teclear("2580");
     await screen.findByRole("dialog", { name: "Repite tu PIN" });
     teclear("1111");
@@ -86,7 +92,7 @@ describe("PIN", () => {
 
   it("con PIN, la app pide el PIN y entra con el correcto", async () => {
     await setPin("2580");
-    renderAt("/", { gate: true });
+    renderAt("/", { gate: "local" });
     const dlg = await screen.findByRole("dialog", { name: /Mera$/ });
     teclear("1111");
     expect(await within(dlg).findByText(/PIN incorrecto/)).toBeTruthy();
@@ -96,23 +102,116 @@ describe("PIN", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Mera$/ })).toBeTruthy();
   });
 
-  it("'Olvidé mi PIN' (modo local) quita el PIN y entra", async () => {
+  it("'Olvidé mi PIN' NO quita el PIN: pide el código", async () => {
     await setPin("2580");
-    renderAt("/", { gate: true });
+    await crearRecuperacion();
+    renderAt("/", { gate: "local" });
     await screen.findByRole("dialog", { name: /Mera$/ });
     fireEvent.click(screen.getByRole("button", { name: "Olvidé mi PIN" }));
-    await waitFor(() => expect(hasPin()).toBe(false));
+    await screen.findByRole("dialog", { name: "Recuperar PIN" });
+    expect(hasPin()).toBe(true);
+    fireEvent.change(screen.getByLabelText("Código de recuperación"), { target: { value: "AAAA-AAAA" } });
+    fireEvent.click(screen.getByRole("button", { name: "Crear PIN nuevo" }));
+    expect(await screen.findByText(/Ese código no es/)).toBeTruthy();
+    expect(hasPin()).toBe(true);
   });
 
-  it("Mi perfil: bloquear ahora", async () => {
+  it("con el código correcto se crea un PIN nuevo y se entra", async () => {
     await setPin("2580");
-    localStorage.setItem("merapela:pin_ofrecido", "true");
-    renderAt("/perfil", { gate: true });
+    const codigo = await crearRecuperacion();
+    seed("tasks", [{ id: "t1", title: "Vuelta guardada", done: false, created_at: new Date().toISOString() }]);
+    renderAt("/", { gate: "local" });
+    await screen.findByRole("dialog", { name: /Mera$/ });
+    fireEvent.click(screen.getByRole("button", { name: "Olvidé mi PIN" }));
+    fireEvent.change(await screen.findByLabelText("Código de recuperación"), { target: { value: codigo.toLowerCase().replace("-", " ") } });
+    fireEvent.click(screen.getByRole("button", { name: "Crear PIN nuevo" }));
+    await screen.findByRole("dialog", { name: "Crea tu PIN" });
+    teclear("1357");
+    await screen.findByRole("dialog", { name: "Repite tu PIN" });
+    teclear("1357");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
+    expect(stored("tasks")).toHaveLength(1); // no se perdió nada
+  });
+
+  it("sin PIN ni código: borrar todo pide confirmar dos veces", async () => {
+    await setPin("2580");
+    await crearRecuperacion();
+    seed("tasks", [{ id: "t1", title: "x", done: false }]);
+    const reload = vi.fn();
+    const orig = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { ...orig, reload } });
+    renderAt("/", { gate: "local" });
+    await screen.findByRole("dialog", { name: /Mera$/ });
+    fireEvent.click(screen.getByRole("button", { name: "Olvidé mi PIN" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tampoco tengo el código" }));
+    fireEvent.click(screen.getByRole("button", { name: "Borrar todo y empezar de nuevo" }));
+    expect(stored("tasks")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Sí, borrar todo" }));
+    expect(localStorage.getItem("merapela:tasks")).toBeNull();
+    expect(hasPin()).toBe(false);
+    expect(reload).toHaveBeenCalled();
+    Object.defineProperty(window, "location", { configurable: true, value: orig });
+  });
+
+  it("Mi perfil: bloquear ahora, y no deja quitar el PIN", async () => {
+    await setPin("2580");
+    renderAt("/perfil", { gate: "local" });
     await screen.findByRole("dialog", { name: /Mera$/ });
     teclear("2580");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Mera$/ })).toBeNull(), { timeout: 2000 });
+    expect(screen.queryByRole("button", { name: "Quitar PIN" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Código nuevo/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Bloquear ahora/ }));
     expect(await screen.findByRole("dialog", { name: /Mera$/ })).toBeTruthy();
+  });
+
+  it("Mi perfil: cambiar PIN se puede cancelar", async () => {
+    await setPin("2580");
+    await crearRecuperacion();
+    renderAt("/perfil", { gate: "local" });
+    await screen.findByRole("dialog", { name: /Mera$/ });
+    teclear("2580");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar PIN" }));
+    await screen.findByRole("dialog", { name: "Crea tu PIN" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(hasPin()).toBe(true);
+  });
+});
+
+describe("PIN con cuenta (solo si VITE_SYNC=on)", () => {
+  it("es opcional: 'Ahora no'", async () => {
+    renderAt("/", { gate: "cuenta" });
+    expect(await screen.findByRole("dialog", { name: "Crea tu PIN" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ahora no" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Crea tu PIN" })).toBeNull());
+    expect(hasPin()).toBe(false);
+  });
+});
+
+describe("copia de seguridad", () => {
+  it("guarda los datos pero NO el PIN ni el código", async () => {
+    await setPin("2580");
+    await crearRecuperacion();
+    seed("tasks", [{ id: "t1", title: "Grabar intro" }]);
+    const copia = armarCopia();
+    expect(copia.app).toBe("MeraPela");
+    expect(Object.keys(copia.datos)).toContain("tasks");
+    expect(Object.keys(copia.datos)).not.toContain("pin");
+    expect(Object.keys(copia.datos)).not.toContain("pin_rec");
+  });
+
+  it("restaurar devuelve los datos y rechaza archivos que no son", () => {
+    seed("tasks", [{ id: "t1", title: "Grabar intro" }]);
+    const texto = JSON.stringify(armarCopia());
+    localStorage.clear();
+    expect(restaurarCopia(texto)).toBeGreaterThan(0);
+    expect(stored("tasks")[0].title).toBe("Grabar intro");
+    expect(() => restaurarCopia("hola")).toThrow(/no es una copia/);
+    expect(() => restaurarCopia(JSON.stringify({ app: "Otra", datos: {} }))).toThrow(/no es una copia/);
+    expect(() => restaurarCopia(JSON.stringify({ app: "MeraPela", datos: { pin: "x" } }))).not.toThrow();
+    expect(localStorage.getItem("merapela:pin")).toBeNull();
   });
 });
 

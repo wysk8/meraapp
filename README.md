@@ -17,8 +17,10 @@ App personal (PWA instalable) para organizar el día de Mera: vueltas, agenda, p
 
 Rutas viejas que redirigen: `/ideas`, `/stats`, `/vueltas`, `/ia`.
 
-## Entrar
-La primera vez: correo y contraseña. Después: PIN de 4 dígitos (cifrado, solo en ese celular). Ver `src/lib/pin.js`.
+## Entrar (v3.1: solo PIN)
+Se entra **solo con PIN** de 4 números. La primera vez se crea y se muestra un **código de recuperación** (ej. `XUV4-C4ZR`) para cuando se olvide el PIN. Los datos viven en el celular; en Mi perfil hay **Copia de seguridad** (bajar / cargar un archivo `.json`). Ver `src/lib/pin.js` y `src/lib/backup.js`.
+
+La sincronización con Supabase (correo + nube) queda apagada. Solo se prende si en Vercel existen `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` **y** `VITE_SYNC=on`.
 
 ## Correr en tu computador
 
@@ -29,7 +31,7 @@ npm test        # pruebas automáticas
 npm run build   # lo mismo que hace Vercel
 ```
 
-Sin `.env` la app funciona en **modo local** (sin login, guarda en el navegador, arranca vacía). Con `.env` (URL y clave `anon` de Supabase) usa la base real.
+Por defecto la app funciona en **modo local** (PIN, guarda en el navegador). Para usar Supabase hace falta `.env` con URL, clave `anon` y `VITE_SYNC=on`.
 
 ## Estructura
 
