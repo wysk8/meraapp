@@ -1,9 +1,9 @@
 // Copia de seguridad: como los datos viven en el celular, se pueden bajar en
 // un archivo y restaurar en otro celular o después de borrar el navegador.
-// El PIN y su código de recuperación NO van en la copia.
+// El PIN, su código de recuperación y la clave del agente NO van en la copia.
 
 const PREFIX = "merapela:";
-const FUERA = new Set(["pin", "pin_fallos", "pin_rec"]);
+const FUERA = new Set(["pin", "pin_fallos", "pin_rec", "agente_clave"]);
 
 export function armarCopia(now = new Date()) {
   const datos = {};

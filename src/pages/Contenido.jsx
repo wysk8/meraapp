@@ -9,6 +9,7 @@ import { T, STAGES, PLATFORM_COLOR } from "../lib/tokens.js";
 import { useData } from "../data/DataProvider.jsx";
 import { formatRelativo, toISO } from "../lib/date.js";
 import CaptureBox from "../components/CaptureBox.jsx";
+import Agente from "../components/Agente.jsx";
 import { IconContenido } from "../components/icons.jsx";
 import { ContentRow, IdeaRow } from "../components/rows.jsx";
 import { useEditor } from "../components/sheets.jsx";
@@ -48,6 +49,7 @@ export default function Contenido() {
       <div className="flex flex-col gap-5 fade-in" key={tab}>
         {tab === "ideas" && (
           <>
+            <Agente />
             <CaptureBox forced="idea" placeholder="Anota la idea antes de que se vaya…" hint="Si nombras una red (kick, tiktok, youtube, insta) queda marcada." />
             <CollectionState coll={ideas} what="las ideas">
               {ideas.items.length === 0 ? (

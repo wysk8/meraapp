@@ -1,5 +1,13 @@
 # CONTEXTO_MERAPELA.md
 
+## v3.2 (2 dic 2026) — agente de ideas
+
+- Contenido → Ideas: panel **Agente de ideas**. Mera pone sus cuentas (YouTube, TikTok, Kick, IG) y opcionalmente la competencia; el agente analiza y propone 6-10 ideas con gancho y razón. Cada idea se guarda en Ideas con "+".
+- Servidor: `api/agente.js` (función de Vercel) + `api/_agente-core.js`. YouTube con datos reales (YouTube Data API, si hay clave). TikTok/Kick/IG no tienen API pública: Claude (`claude-sonnet-5-5`) los investiga con su herramienta de búsqueda web (`web_search_20250305`, máx. 6 búsquedas). Devuelve fuentes y "no se pudo confirmar".
+- Variables en Vercel: `ANTHROPIC_API_KEY` (pago por uso), `AGENTE_CLAVE` (palabra secreta que la app pide una vez; evita que otros gasten), `YOUTUBE_API_KEY` (opcional, gratis). Sin ellas, la app dice "todavía no está activado" (nada inventado).
+- La clave del agente no va en la copia de seguridad. `vercel.json` ya no reescribe `/api/*`.
+- 85 pruebas pasando.
+
 ## v3.1 (2 dic 2026) — solo PIN
 
 - Se quitó el correo para entrar: **la única entrada es el PIN** (obligatorio la primera vez, sin "Ahora no").
